@@ -1,220 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Metronix | Transaction</title>
-  <link rel="icon" href="/static/images/logo.ico">
+{% extends "base.html" %}
+{% block title %}Metronix | Transactions{% endblock %}
 
-  <!-- Tailwind -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Font Awesome -->
-  <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-
-  <!-- Google Font -->
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-
-  <!-- Tailwind Config -->
-  <script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          'bg-main':'#030112',
-          'bg-sidebar':'#0A0621',
-          'accent':'#575AD0',
-          'income':'#00C896',
-          'expense':'#FF5757',
-          'text-primary':'#E2E8F0',
-          'text-secondary':'#94A3B8',
-          'card-bg':'rgba(255,255,255,0.05)',
-          'card-border':'rgba(255,255,255,0.1)',
-          'glass':'rgba(97,93,161,0.15)'
-        },
-        fontFamily:{'dm-sans':['"DM Sans"','sans-serif']},
-        spacing:{'18':'4.5rem','22':'5.5rem'},
-        boxShadow:{'card':'0 8px 32px rgba(0,0,0,0.2)','card-hover':'0 12px 40px rgba(87,90,208,0.15)'},
-        borderRadius:{'xl':'1rem','2xl':'1.5rem'}
-      }
-    }
-  };
-  </script>
-
-  <!-- Scrollbar -->
-    <style>
-    /* Modal and main scrollable containers */
-    .scrollbar-custom::-webkit-scrollbar {
-        width: 8px;
-    }
-    .scrollbar-custom::-webkit-scrollbar-track {
-        background: #0a0721;
-        border-radius: 4px;
-    }
-    .scrollbar-custom::-webkit-scrollbar-thumb {
-        background-color: #1e1d42;
-        border-radius: 4px;
-        border: 2px solid #0a0721;
-    }
-    .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-        background-color: #35325f;
-    }
-    .scrollbar-custom {
-        scrollbar-width: thin;
-        scrollbar-color: #1e1d42 #0a0721;
-    }
-
-    /* Global page scrollbar */
-    body::-webkit-scrollbar {
-        width: 8px;
-    }
-    body::-webkit-scrollbar-track {
-        background: #0a0721;
-        border-radius: 4px;
-    }
-    body::-webkit-scrollbar-thumb {
-        background-color: #1e1d42;
-        border-radius: 4px;
-        border: 2px solid #0a0721;
-    }
-    body::-webkit-scrollbar-thumb:hover {
-        background-color: #35325f;
-    }
-
-    /* Firefox support for global scrollbar */
-    body {
-        scrollbar-width: thin;
-        scrollbar-color: #1e1d42 #0a0721;
-    }
-    </style>
-
-  <style type="text/tailwindcss">
-  @layer utilities {
-    .glass-effect { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-    
-    /* Sidebar items */
-    .sidebar-item { 
-      @apply flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300 cursor-pointer text-text-secondary; 
-    }
-    .sidebar-item.active { 
-      @apply bg-accent/20 text-accent; 
-    }
-    .sidebar-item:not(.active):hover { 
-      @apply bg-white/5; 
-    }
-
-    /* Other dashboard styles */
-    .card { @apply bg-card-bg rounded-xl p-6 shadow-card border border-card-border transition-all duration-300 hover:shadow-card-hover; }
-    .progress-bar { @apply h-2 rounded-full overflow-hidden bg-white/10; }
-    .progress-value { @apply h-full rounded-full bg-accent transition-all duration-1000 ease-out; }
-  }
-  </style>
-
-
-  <!-- Global styles -->
-  <style>
-    body { font-family: 'DM Sans', sans-serif; }
-
-    .sidebar-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1rem;      /* same as dashboard */
-      border-radius: 1rem;        /* same as dashboard */
-      color: #94A3B8;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .sidebar-item:hover {
-      background-color: rgba(87, 90, 208, 0.12);
-      color: #ffffff;
-    }
-
-    .sidebar-item.active {
-      background-color: rgba(87, 90, 208, 0.18);
-      color: #ffffff;
-    }
-
-    .sidebar-item i {
-      width: 1.25rem;
-      text-align: center;
-    }
-
-    select option {
-      background-color: #030112;
-      color: #E2E8F0;
-    }
-  </style>
-</head>
-
-<body class="bg-bg-main font-dm-sans text-text-primary min-h-screen flex overflow-hidden">
-
-  <!-- Sidebar -->
-  <aside class="bg-bg-sidebar w-64 flex flex-col h-screen fixed left-0 top-0 z-10">
-
-    <!-- Logo -->
-    <div class="p-4 border-b border-white/10 flex justify-center">
-      <img src="../static/images/logo.png" alt="Metronix Logo" class="w-40 object-contain">
-    </div>
-
-    <!-- Navigation -->
-    <nav class="flex-1 overflow-y-auto py-6 px-3">
-      <ul class="space-y-1">
-        {% set sidebar_items = [
-          {'icon':'fas fa-chart-line','label':'Dashboard','page':'dashboard'},
-          {'icon':'fas fa-exchange-alt','label':'Transaction','page':'transaction'},
-          {'icon':'fas fa-credit-card','label':'Account','page':'account'},
-          {'icon':'fas fa-piggy-bank','label':'Budget','page':'budget'},
-          {'icon':'fas fa-bullseye','label':'Goals','page':'goals'},
-          {'icon':'fas fa-balance-scale','label':'Balance','page':'balance'},
-          {'icon':'fas fa-chart-pie','label':'Investment','page':'investment'},
-          {'icon':'fas fa-chart-bar','label':'Analytics','page':'analytics'},
-          {'icon':'fas fa-file-alt','label':'Report','page':'report'}
-        ] %}
-
-        {% set existing_pages = {
-            'dashboard': 'dashboard.dashboard',
-            'transaction': 'transaction.transaction_page',
-            'account': 'account.account_dashboard',
-            'budget': 'budget.budget_page',
-            'goals': 'goals.goals_page',
-            'balance': 'balance.balance_page'
-        } %}
-
-        {% for item in sidebar_items %}
-        <li>
-          {% if item.page in existing_pages %}
-            <a href="{{ url_for(existing_pages[item.page]) }}" 
-              class="sidebar-item {% if current_page == item.page %}active{% endif %}" 
-              style="color: #E2E8F0;">
-              <i class="{{ item.icon }} w-5 text-center"></i>
-              <span>{{ item.label }}</span>
-            </a>
-          {% else %}
-            <div class="sidebar-item" style="color: #A0AEC0; cursor: default;">
-              <i class="{{ item.icon }} w-5 text-center"></i>
-              <span>{{ item.label }}</span>
-            </div>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-    </nav>
-    
-    <!-- Logout -->
-    <div class="p-4 border-t border-white/10 mt-auto">
-        <a href="{{ url_for('auth.logout') }}" class="sidebar-item">
-            <i class="fas fa-sign-out-alt w-5 text-center"></i>
-            <span>Logout</span>
-        </a>
-    </div>
-
-  </aside>
-
-  <!-- Main -->
-  <main class="flex-1 ml-64 p-8 overflow-y-auto h-screen">
-  <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+{% block content %}
+<div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             
         <!-- Title -->
         <div>
@@ -404,12 +192,13 @@
       <div>
         <label class="block text-sm font-medium text-text-secondary mb-2">Category</label>
         <div class="relative">
-          <select class="w-full bg-card-bg border border-card-border text-text-primary rounded-lg py-2 pl-4 pr-10
+          <select id="category-filter" class="w-full bg-card-bg border border-card-border text-text-primary rounded-lg py-2 pl-4 pr-10
                         appearance-none focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all-300">
-            <option>All Categories</option>
+            <option value="All Categories" data-type="all">All Categories</option>
             {% for c in categories %}
-            <option>{{ c.name }}</option>
+            <option value="{{ c.name }}" data-type="{{ c.type|lower }}">{{ c.name }}</option>
             {% endfor %}
+            <option value="Transfer" data-type="transfer">Transfer</option>
           </select>
           <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
             <i class="fas fa-chevron-down text-text-secondary"></i>
@@ -421,16 +210,17 @@
       <div>
         <label class="block text-sm font-medium text-text-secondary mb-2">Month</label>
         <div class="relative">
-          <span class="absolute inset-y-0 left-0 flex items-center pl-3">
-            <i class="fas fa-calendar text-text-secondary"></i>
-          </span>
           <input
             id="month-filter"
             type="month"
             value="{{ selected_year }}-{{ '%02d' % selected_month }}"
-            class="w-full bg-card-bg border border-card-border text-text-primary rounded-lg py-2 pl-10 pr-4
-                  focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all-300"
+            onclick="this.showPicker && this.showPicker()"
+            class="w-full bg-card-bg border border-card-border text-text-primary rounded-lg py-2 pl-4 pr-10
+                  focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent cursor-pointer"
           >
+          <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
+            <i class="fas fa-chevron-down text-text-secondary"></i>
+          </div>
         </div>
       </div>
 
@@ -473,7 +263,7 @@
             <td class="px-6 py-4">{{ txn.description }}</td>
 
             <!-- Category -->
-            <td class="px-6 py-4">{{ txn.category if txn.category else '--' }}</td>
+            <td class="px-6 py-4">{{ 'Transfer' if txn.type == 'transfer' else (txn.category if txn.category else '--') }}</td>
 
             <!-- Account -->
             <td class="px-6 py-4">
@@ -507,9 +297,25 @@
 
             <!-- Actions -->
             <td class="px-6 py-4">
-              <div class="flex justify-center">
-                <button type="button" class="text-text-primary hover:text-white transition-all-300 delete-btn" data-transaction-id="{{ txn.id }}">
-                  <i class="fas fa-trash"></i>
+              <div class="flex justify-center items-center gap-3">
+                <button
+                  type="button"
+                  class="text-text-secondary hover:text-white transition-colors edit-btn"
+                  title="Edit transaction"
+                  data-id="{{ txn.id }}"
+                  data-date="{{ txn.date.strftime('%Y-%m-%d') }}"
+                  data-description="{{ txn.description or '' }}"
+                  data-amount="{{ '%.2f'|format(txn.amount) }}"
+                  data-type="{{ txn.type }}"
+                  data-category-id="{{ txn.category_id or '' }}"
+                  data-account-id="{{ txn.account_id or '' }}"
+                  data-transfer-account-id="{{ txn.transfer_account_id or '' }}"
+                  data-notes="{{ txn.notes or '' }}"
+                >
+                  <i class="fas fa-pen text-xs"></i>
+                </button>
+                <button type="button" class="text-text-secondary hover:text-expense transition-colors delete-btn" title="Delete transaction" data-transaction-id="{{ txn.id }}">
+                  <i class="fas fa-trash text-xs"></i>
                 </button>
               </div>
             </td>
@@ -530,24 +336,14 @@
 
 
   <!-- Pagination -->
-  <div class="px-6 py-4 flex items-center justify-between rounded-b-xl"
+  <div class="px-6 py-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl"
       style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
-    <div class="text-sm text-text-secondary">
-      Showing <span class="font-medium text-white">1</span> to
-      <span class="font-medium text-white">{{ transactions|length }}</span> of
-      <span class="font-medium text-white">{{ total_transactions }}</span> transactions
+    <div id="txn-pagination-info" class="text-sm text-text-secondary">
+      Showing <span id="page-start" class="font-medium text-white mx-mono">0</span> to
+      <span id="page-end" class="font-medium text-white mx-mono">0</span> of
+      <span id="page-total" class="font-medium text-white mx-mono">{{ transactions|length }}</span> transactions
     </div>
-    <div class="flex space-x-2">
-      <button class="px-3 py-1 rounded-lg border border-gray-700 bg-dark text-text-secondary hover:bg-dark-hover hover:text-white transition-all-300 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-        <i class="fas fa-chevron-left text-xs"></i>
-      </button>
-      <button class="px-3 py-1 rounded-lg bg-primary text-white hover:bg-primary/90 transition-all-300">1</button>
-      <button class="px-3 py-1 rounded-lg border border-gray-700 bg-dark text-text-secondary hover:bg-dark-hover hover:text-white transition-all-300">2</button>
-      <button class="px-3 py-1 rounded-lg border border-gray-700 bg-dark text-text-secondary hover:bg-dark-hover hover:text-white transition-all-300">3</button>
-      <button class="px-3 py-1 rounded-lg border border-gray-700 bg-dark text-text-secondary hover:bg-dark-hover hover:text-white transition-all-300">
-        <i class="fas fa-chevron-right text-xs"></i>
-      </button>
-    </div>
+    <div id="txn-pagination-controls" class="flex items-center space-x-2"></div>
   </div>
 
   
@@ -834,6 +630,89 @@
 
 
 
+  <!-- Edit Transaction Modal -->
+  <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 hidden" id="edit-transaction-modal">
+    <div id="edit-modal-content" class="rounded-xl shadow-2xl border border-gray-700 w-full max-w-lg max-h-[90vh] overflow-y-auto transform transition-[transform,opacity] duration-200 scale-95 opacity-0" style="background-color:#0D0C1D;">
+      <div class="p-6 border-b border-gray-800 flex justify-between items-center">
+        <h2 class="text-lg font-medium text-white">Edit Transaction</h2>
+        <button type="button" id="close-edit-txn-btn" class="text-text-secondary hover:text-white"><i class="fas fa-times"></i></button>
+      </div>
+      <form id="edit-transaction-form" method="POST" action="" class="p-6 space-y-4">
+        <input type="hidden" name="year" id="edit-filter-year">
+        <input type="hidden" name="month" id="edit-filter-month">
+        <input type="hidden" name="type" id="edit-filter-type">
+        <input type="hidden" name="category" id="edit-filter-category">
+        <input type="hidden" name="search" id="edit-filter-search">
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-text-secondary mb-1.5">Type</label>
+            <select id="edit-txn-type" name="txn_type" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+              <option value="transfer">Transfer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-text-secondary mb-1.5">Date</label>
+            <input type="date" id="edit-txn-date" name="date" required class="w-full border rounded-lg px-3 py-2 text-sm mx-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-text-secondary mb-1.5">Amount (RM)</label>
+            <input type="number" id="edit-txn-amount" name="amount" step="0.01" min="0.01" required class="w-full border rounded-lg px-3 py-2 text-sm mx-mono">
+          </div>
+          <div id="edit-category-wrapper">
+            <label class="block text-xs text-text-secondary mb-1.5">Category</label>
+            <select id="edit-txn-category" name="category_id" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="">Select category</option>
+              {% for c in categories %}
+              <option value="{{ c.id }}" data-type="{{ c.type|lower }}">{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label id="edit-account-label" class="block text-xs text-text-secondary mb-1.5">Account</label>
+            <select id="edit-txn-account" name="account_id" required class="w-full border rounded-lg px-3 py-2 text-sm">
+              {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div id="edit-transfer-account-wrapper" class="hidden">
+            <label class="block text-xs text-text-secondary mb-1.5">To Account</label>
+            <select id="edit-txn-transfer-account" name="transfer_account_id" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="">Select destination</option>
+              {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-text-secondary mb-1.5">Description</label>
+          <input type="text" id="edit-txn-description" name="description" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+
+        <div>
+          <label class="block text-xs text-text-secondary mb-1.5">Notes</label>
+          <textarea id="edit-txn-notes" name="notes" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-800">
+          <button type="button" id="cancel-edit-txn-btn" class="px-4 py-2 text-sm text-text-secondary hover:text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Delete Confirmation Popup -->
   <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden" id="delete-confirmation-modal">
     <div
@@ -1033,12 +912,37 @@
       currentTransactionId = null;
     });
 
-    // Confirm button submits form
+    // Confirm button submits form with active filter state preserved
     document.getElementById('confirm-delete-btn').addEventListener('click', () => {
       if (currentTransactionId) {
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = `/transaction/delete/${currentTransactionId}`;
+
+        const monthVal = document.getElementById('month-filter')?.value || '';
+        const [year, month] = monthVal ? monthVal.split('-') : ['', ''];
+        const selectedType = document.querySelector('input[name="transaction-type-filter"]:checked')?.value || 'all';
+        const selectedCategory = document.getElementById('category-filter')?.value || 'All Categories';
+        const searchVal = document.querySelector('input[placeholder="Search by description..."]')?.value || '';
+
+        const fields = {
+          year: year,
+          month: month ? String(parseInt(month, 10)) : '',
+          type: selectedType !== 'all' ? selectedType : '',
+          category: selectedCategory !== 'All Categories' ? selectedCategory : '',
+          search: searchVal.trim()
+        };
+
+        Object.entries(fields).forEach(([k, v]) => {
+          if (v) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = k;
+            input.value = v;
+            form.appendChild(input);
+          }
+        });
+
         document.body.appendChild(form);
         form.submit();
       }
@@ -1050,73 +954,158 @@
   document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.querySelector('input[placeholder="Search by description..."]');
     const typeFilters = document.querySelectorAll('input[name="transaction-type-filter"]');
-    const categorySelect = document.querySelector('select');
-    const monthInput = document.querySelector('input[type="month"]'); // single month picker
+    const categorySelect = document.getElementById('category-filter');
+    const monthInput = document.querySelector('input[type="month"]');
     const resetBtn = document.querySelector('.fa-redo').parentElement;
     const tableRows = document.querySelectorAll('table tbody tr');
 
-    function parseDateString(dateStr) {
-      // Converts "Jan 5, 2025" into YYYY-MM
-      const d = new Date(dateStr);
-      if (isNaN(d)) return '';
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    }
+    const allCategoryOptions = Array.from(categorySelect.options).map(opt => ({
+      value: opt.value,
+      label: opt.textContent,
+      type: opt.dataset.type || 'all'
+    }));
 
-    function filterTransactions() {
-      const searchValue = searchInput.value.toLowerCase();
-      const selectedType = document.querySelector('input[name="transaction-type-filter"]:checked').value;
-      const selectedCategory = categorySelect.value.toLowerCase();
-      
-      // month filter is now backend-driven, so skip client-side filtering
-      tableRows.forEach(row => {
-        // Skip "No transactions found" row
-        if (row.querySelector('td[colspan="7"]')) return;
+    function updateCategoryOptions(selectedType, preferredCategory = null) {
+      const currentVal = preferredCategory !== null ? preferredCategory : categorySelect.value;
+      categorySelect.innerHTML = '';
 
-        const desc = row.children[1].textContent.toLowerCase();
-        const category = row.children[2].textContent.toLowerCase();
-        const account = row.children[3].textContent.toLowerCase();
-        const type = row.children[5].textContent.trim().toLowerCase();
+      const matching = allCategoryOptions.filter(opt =>
+        opt.type === 'all' || selectedType === 'all' || opt.type === selectedType
+      );
 
-        let match = true;
-
-        // Search across description, category, account
-        if (searchValue && !(desc.includes(searchValue) || category.includes(searchValue) || account.includes(searchValue))) {
-          match = false;
-        }
-
-        // Filter by transaction type
-        if (selectedType !== 'all' && type !== selectedType) match = false;
-
-        // Filter by category
-        if (selectedCategory !== 'all categories' && category !== selectedCategory) match = false;
-
-        row.style.display = match ? '' : 'none';
+      matching.forEach(opt => {
+        const el = document.createElement('option');
+        el.value = opt.value;
+        el.textContent = opt.label;
+        el.dataset.type = opt.type;
+        categorySelect.appendChild(el);
       });
 
-      // Show "No transactions found" if all rows hidden
-      const visibleRows = Array.from(tableRows).filter(r => r.style.display !== 'none' && !r.querySelector('td[colspan="7"]'));
-      if (visibleRows.length === 0) {
-        tableRows.forEach(r => r.querySelector('td[colspan="7"]') ? r.style.display = '' : null);
+      const exists = matching.some(opt => opt.value.toLowerCase() === currentVal.toLowerCase());
+      if (exists) {
+        const matched = matching.find(opt => opt.value.toLowerCase() === currentVal.toLowerCase());
+        categorySelect.value = matched.value;
       } else {
-        tableRows.forEach(r => r.querySelector('td[colspan="7"]') ? r.style.display = 'none' : null);
+        categorySelect.value = 'All Categories';
       }
     }
 
+    const PAGE_SIZE = 10;
+    let currentPage = 1;
+    let filteredRows = [];
+    const pageStartEl = document.getElementById('page-start');
+    const pageEndEl = document.getElementById('page-end');
+    const pageTotalEl = document.getElementById('page-total');
+    const paginationControls = document.getElementById('txn-pagination-controls');
+
+    function renderPagination() {
+      const total = filteredRows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const endIdx = Math.min(startIdx + PAGE_SIZE, total);
+
+      tableRows.forEach(r => {
+        if (!r.querySelector('td[colspan="7"]')) r.style.display = 'none';
+      });
+      filteredRows.slice(startIdx, endIdx).forEach(r => { r.style.display = ''; });
+
+      tableRows.forEach(r => {
+        if (r.querySelector('td[colspan="7"]')) {
+          r.style.display = total === 0 ? '' : 'none';
+        }
+      });
+
+      if (pageStartEl) pageStartEl.textContent = total === 0 ? '0' : String(startIdx + 1);
+      if (pageEndEl) pageEndEl.textContent = String(endIdx);
+      if (pageTotalEl) pageTotalEl.textContent = String(total);
+
+      if (!paginationControls) return;
+      paginationControls.innerHTML = '';
+
+      const makeBtn = (html, disabled, active, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = html;
+        b.disabled = disabled;
+        b.className = active
+          ? 'px-3 py-1 rounded-lg bg-accent text-white text-sm mx-mono'
+          : 'px-3 py-1 rounded-lg border border-gray-700 text-text-secondary hover:text-white text-sm mx-mono disabled:opacity-40 disabled:cursor-not-allowed';
+        if (!disabled && onClick) b.addEventListener('click', onClick);
+        return b;
+      };
+
+      paginationControls.appendChild(
+        makeBtn('<i class="fas fa-chevron-left text-xs"></i>', currentPage <= 1, false, () => { currentPage--; renderPagination(); })
+      );
+      for (let p = 1; p <= totalPages; p++) {
+        paginationControls.appendChild(
+          makeBtn(String(p), false, p === currentPage, () => { currentPage = p; renderPagination(); })
+        );
+      }
+      paginationControls.appendChild(
+        makeBtn('<i class="fas fa-chevron-right text-xs"></i>', currentPage >= totalPages, false, () => { currentPage++; renderPagination(); })
+      );
+    }
+
+    function filterTransactions(resetPage = true) {
+      const searchValue = searchInput.value.toLowerCase();
+      const selectedType = document.querySelector('input[name="transaction-type-filter"]:checked').value;
+      const selectedCategory = categorySelect.value.toLowerCase();
+
+      filteredRows = [];
+      tableRows.forEach(row => {
+        if (row.querySelector('td[colspan="7"]')) return;
+
+        const desc = row.children[1].textContent.trim().toLowerCase();
+        const category = row.children[2].textContent.trim().toLowerCase();
+        const account = row.children[3].textContent.trim().toLowerCase();
+        const type = row.children[5].textContent.trim().toLowerCase();
+
+        let match = true;
+        if (searchValue && !(desc.includes(searchValue) || category.includes(searchValue) || account.includes(searchValue))) {
+          match = false;
+        }
+        if (selectedType !== 'all' && type !== selectedType) match = false;
+        if (selectedCategory !== 'all categories' && category !== selectedCategory) match = false;
+
+        if (match) filteredRows.push(row);
+      });
+
+      if (resetPage) currentPage = 1;
+      renderPagination();
+    }
+
+    // Restore filters from URL query params (e.g. after delete or month switch)
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialType = (urlParams.get('type') || 'all').toLowerCase();
+    const typeRadio = document.querySelector(`input[name="transaction-type-filter"][value="${initialType}"]`);
+    if (typeRadio) typeRadio.checked = true;
+    if (urlParams.get('search')) searchInput.value = urlParams.get('search');
+    updateCategoryOptions(typeRadio ? typeRadio.value : 'all', urlParams.get('category') || 'All Categories');
+
     // Event listeners
     searchInput.addEventListener('input', filterTransactions);
-    typeFilters.forEach(r => r.addEventListener('change', filterTransactions));
+    typeFilters.forEach(r => r.addEventListener('change', () => {
+      updateCategoryOptions(r.value);
+      filterTransactions();
+    }));
     categorySelect.addEventListener('change', filterTransactions);
 
-    // Month filter triggers backend reload
+    // Month filter triggers backend reload while preserving active filters
     monthInput.addEventListener('change', () => {
+      if (!monthInput.value) return;
       const [year, month] = monthInput.value.split('-');
-      const params = new URLSearchParams(window.location.search);
-
-      // Set the year and month in query params
+      const params = new URLSearchParams();
       params.set('year', year);
-      params.set('month', month);
+      params.set('month', String(parseInt(month, 10)));
 
-      // Reload the page with new month/year
+      const selectedType = document.querySelector('input[name="transaction-type-filter"]:checked').value;
+      if (selectedType !== 'all') params.set('type', selectedType);
+      if (categorySelect.value !== 'All Categories') params.set('category', categorySelect.value);
+      if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
+
       window.location.search = params.toString();
     });
 
@@ -1124,16 +1113,85 @@
     resetBtn.addEventListener('click', () => {
       searchInput.value = '';
       document.querySelector('input[name="transaction-type-filter"][value="all"]').checked = true;
-      categorySelect.value = 'All Categories';
-      monthInput.value = ''; // optionally clear month picker
+      updateCategoryOptions('all', 'All Categories');
       filterTransactions();
     });
 
-    // Run initial filter
     filterTransactions();
+
+    // Edit Transaction Modal
+    const editModal = document.getElementById('edit-transaction-modal');
+    const editContent = document.getElementById('edit-modal-content');
+    const editForm = document.getElementById('edit-transaction-form');
+    const editType = document.getElementById('edit-txn-type');
+    const editCatWrap = document.getElementById('edit-category-wrapper');
+    const editCatSelect = document.getElementById('edit-txn-category');
+    const editAcctLabel = document.getElementById('edit-account-label');
+    const editTransferWrap = document.getElementById('edit-transfer-account-wrapper');
+    const editTransferSelect = document.getElementById('edit-txn-transfer-account');
+
+    const editCatOptions = Array.from(editCatSelect.options).map(o => ({
+      value: o.value, label: o.textContent, type: o.dataset.type || ''
+    }));
+
+    function syncEditModalFields(preferredCat = null) {
+      const t = editType.value;
+      const isTransfer = t === 'transfer';
+      editCatWrap.classList.toggle('hidden', isTransfer);
+      editTransferWrap.classList.toggle('hidden', !isTransfer);
+      editTransferSelect.required = isTransfer;
+      editAcctLabel.textContent = isTransfer ? 'From Account' : 'Account';
+
+      if (!isTransfer) {
+        const curVal = preferredCat !== null ? preferredCat : editCatSelect.value;
+        editCatSelect.innerHTML = '';
+        editCatOptions
+          .filter(o => !o.type || o.type === t)
+          .forEach(o => {
+            const el = document.createElement('option');
+            el.value = o.value;
+            el.textContent = o.label;
+            editCatSelect.appendChild(el);
+          });
+        editCatSelect.value = curVal;
+      }
+    }
+
+    function closeEditTxnModal() {
+      editContent.classList.add('scale-95', 'opacity-0');
+      setTimeout(() => editModal.classList.add('hidden'), 180);
+    }
+
+    editType.addEventListener('change', () => syncEditModalFields(''));
+    document.getElementById('close-edit-txn-btn').addEventListener('click', closeEditTxnModal);
+    document.getElementById('cancel-edit-txn-btn').addEventListener('click', closeEditTxnModal);
+    editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditTxnModal(); });
+
+    document.querySelectorAll('.edit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        editForm.action = `/transaction/edit/${btn.dataset.id}`;
+        editType.value = btn.dataset.type;
+        document.getElementById('edit-txn-date').value = btn.dataset.date;
+        document.getElementById('edit-txn-amount').value = btn.dataset.amount;
+        document.getElementById('edit-txn-account').value = btn.dataset.accountId;
+        editTransferSelect.value = btn.dataset.transferAccountId || '';
+        document.getElementById('edit-txn-description').value = btn.dataset.description;
+        document.getElementById('edit-txn-notes').value = btn.dataset.notes;
+        syncEditModalFields(btn.dataset.categoryId || '');
+
+        // Capture active filter state so redirect stays in view
+        const [y, m] = (monthInput.value || '').split('-');
+        document.getElementById('edit-filter-year').value = y || '';
+        document.getElementById('edit-filter-month').value = m ? String(parseInt(m, 10)) : '';
+        const activeType = document.querySelector('input[name="transaction-type-filter"]:checked')?.value || 'all';
+        document.getElementById('edit-filter-type').value = activeType !== 'all' ? activeType : '';
+        document.getElementById('edit-filter-category').value = categorySelect.value !== 'All Categories' ? categorySelect.value : '';
+        document.getElementById('edit-filter-search').value = searchInput.value.trim();
+
+        editModal.classList.remove('hidden');
+        setTimeout(() => editContent.classList.remove('scale-95', 'opacity-0'), 15);
+      });
+    });
   });
   </script>
-
-
-</body>
-</html>
+{% endblock %}

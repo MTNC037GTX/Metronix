@@ -1,26 +1,29 @@
+import os
+from contextlib import contextmanager
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-# Database configuration
-DB_CONFIG = {
-    'host': 'localhost',
-    'port': 5432,
-    'database': 'metronix',
-    'user': 'metronix_user',
-    'password': 'abc123456'
-}
 
 def get_db_connection():
-    """
-    Returns a PostgreSQL database connection.
-    Uses RealDictCursor to fetch results as dictionaries.
-    """
-    conn = psycopg2.connect(
-        host=DB_CONFIG['host'],
-        port=DB_CONFIG['port'],
-        database=DB_CONFIG['database'],
-        user=DB_CONFIG['user'],
-        password=DB_CONFIG['password'],
-        cursor_factory=RealDictCursor
+    """Return a PostgreSQL connection configured with RealDictCursor."""
+    return psycopg2.connect(
+        host=os.environ.get('DB_HOST', 'localhost'),
+        port=int(os.environ.get('DB_PORT', 5432)),
+        database=os.environ.get('DB_NAME', 'metronix'),
+        user=os.environ.get('DB_USER', 'metronix_user'),
+        password=os.environ.get('DB_PASSWORD', ''),
+        cursor_factory=RealDictCursor,
     )
-    return conn
+
+
+@contextmanager
+def db_connection():
+    """Yield a connection that rolls back on error and always closes."""
+    conn = get_db_connection()
+    try:
+        yield conn
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

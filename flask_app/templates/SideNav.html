@@ -161,14 +161,14 @@
             <ul class="space-y-1">
                 {% set sidebar_items = [
                 {'icon':'fas fa-chart-line','label':'Dashboard','page':'dashboard'},
-                {'icon':'fas fa-exchange-alt','label':'Transaction','page':'transaction'},
-                {'icon':'fas fa-credit-card','label':'Account','page':'account'},
+                {'icon':'fas fa-exchange-alt','label':'Transactions','page':'transaction'},
+                {'icon':'fas fa-credit-card','label':'Accounts','page':'account'},
                 {'icon':'fas fa-piggy-bank','label':'Budget','page':'budget'},
                 {'icon':'fas fa-bullseye','label':'Goals','page':'goals'},
                 {'icon':'fas fa-balance-scale','label':'Balance','page':'balance'},
-                {'icon':'fas fa-chart-pie','label':'Investment','page':'investment'},
+                {'icon':'fas fa-chart-pie','label':'Investments','page':'investment'},
                 {'icon':'fas fa-chart-bar','label':'Analytics','page':'analytics'},
-                {'icon':'fas fa-file-alt','label':'Report','page':'report'}
+                {'icon':'fas fa-file-alt','label':'Reports','page':'report'}
                 ] %}
 
                 {% set existing_pages = {
@@ -177,7 +177,10 @@
                     'account': 'account.account_dashboard',
                     'budget': 'budget.budget_page',
                     'goals': 'goals.goals_page',
-                    'balance': 'balance.balance_page'
+                    'balance': 'balance.balance_page',
+                    'investment': 'investment.investment_page',
+                    'analytics': 'analytics.analytics_page',
+                    'report': 'report.report_page'
                 } %}
 
                 {% for item in sidebar_items %}

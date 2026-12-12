@@ -1,8 +1,16 @@
+import hmac
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
-from db import get_db_connection
-from psycopg2.extras import RealDictCursor
+from werkzeug.security import check_password_hash, generate_password_hash
+from db import db_connection
 
 auth_bp = Blueprint('auth', __name__, template_folder='../templates')
+
+
+def _verify_password(stored_password, candidate):
+    if stored_password.startswith(('scrypt:', 'pbkdf2:')):
+        return check_password_hash(stored_password, candidate), False
+    return hmac.compare_digest(stored_password, candidate), True
+
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -14,29 +22,29 @@ def login():
             flash('Please enter both email and password', 'error')
             return render_template('landing.html')
 
-        # Connect to DB
-        conn = get_db_connection()
-        cur = conn.cursor(cursor_factory=RealDictCursor)
+        with db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM users WHERE email = %s;", (email,))
+                user = cur.fetchone()
 
-        # Check if user exists
-        cur.execute(
-            "SELECT * FROM users WHERE email=%s AND password=%s;",
-            (email, password)
-        )
-        user = cur.fetchone()
-        cur.close()
-        conn.close()
+                valid = False
+                if user:
+                    valid, needs_upgrade = _verify_password(user['password'], password)
+                    if valid and needs_upgrade:
+                        cur.execute(
+                            "UPDATE users SET password = %s, updated_at = NOW() WHERE id = %s;",
+                            (generate_password_hash(password), user['id']),
+                        )
+                        conn.commit()
 
-        if user:
-            # Store user info in session
+        if user and valid:
             session['user_id'] = user['id']
             session['user_email'] = user['email']
             return redirect(url_for('dashboard.dashboard'))
-        else:
-            flash('Invalid email or password. Please try again.', 'error')
-            return render_template('landing.html')
 
-    # GET request
+        flash('Invalid email or password. Please try again.', 'error')
+        return render_template('landing.html')
+
     return render_template('landing.html')
 
 

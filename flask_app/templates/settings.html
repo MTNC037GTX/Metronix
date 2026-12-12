@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Metronix | Settings{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div>
+        <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-white mb-1">Settings</h1>
+        <p class="text-text-secondary">Manage income and expense categories</p>
+    </div>
+    <button id="openAddCategory" class="bg-accent hover:bg-accent/90 text-white font-medium py-2 px-5 rounded-lg flex items-center gap-2 transition-colors text-sm">
+        <i class="fas fa-plus text-xs"></i>
+        <span>Add category</span>
+    </button>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Income Categories -->
+    <section class="card p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-medium text-white">Income Categories</h2>
+            <span class="text-xs text-text-secondary mx-mono">{{ income_categories|length }} total</span>
+        </div>
+        <div class="divide-y divide-white/5">
+            {% for c in income_categories %}
+            <div class="py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="font-medium text-white">{{ c.name }}</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full {% if c.is_active %}bg-income/15 text-income{% else %}bg-white/10 text-text-secondary{% endif %}">
+                        {{ 'Active' if c.is_active else 'Archived' }}
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        class="edit-cat-btn text-text-secondary hover:text-white p-1.5"
+                        title="Edit category"
+                        data-id="{{ c.id }}"
+                        data-name="{{ c.name }}"
+                        data-type="{{ c.type }}"
+                        data-active="{{ 'true' if c.is_active else 'false' }}"
+                        data-fixed="false"
+                    >
+                        <i class="fas fa-pen text-xs"></i>
+                    </button>
+                    <form method="POST" action="{{ url_for('settings.delete_category', category_id=c.id) }}" class="inline">
+                        <button type="submit" class="text-text-secondary hover:text-expense p-1.5" title="Archive or delete category">
+                            <i class="fas fa-trash text-xs"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+            <p class="py-6 text-center text-text-secondary text-sm">No income categories yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Expense Categories -->
+    <section class="card p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-medium text-white">Expense Categories</h2>
+            <span class="text-xs text-text-secondary mx-mono">{{ expense_categories|length }} total</span>
+        </div>
+        <div class="divide-y divide-white/5">
+            {% for c in expense_categories %}
+            <div class="py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="font-medium text-white">{{ c.name }}</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full {% if c.is_active %}bg-income/15 text-income{% else %}bg-white/10 text-text-secondary{% endif %}">
+                        {{ 'Active' if c.is_active else 'Archived' }}
+                    </span>
+                    {% if has_is_fixed %}
+                    <span class="text-xs px-2 py-0.5 rounded-full {% if c.is_fixed %}bg-accent/20 text-indigo-300{% else %}bg-white/10 text-text-secondary{% endif %}">
+                        {{ 'Fixed' if c.is_fixed else 'Variable' }}
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        class="edit-cat-btn text-text-secondary hover:text-white p-1.5"
+                        title="Edit category"
+                        data-id="{{ c.id }}"
+                        data-name="{{ c.name }}"
+                        data-type="{{ c.type }}"
+                        data-active="{{ 'true' if c.is_active else 'false' }}"
+                        data-fixed="{{ 'true' if c.is_fixed else 'false' }}"
+                    >
+                        <i class="fas fa-pen text-xs"></i>
+                    </button>
+                    <form method="POST" action="{{ url_for('settings.delete_category', category_id=c.id) }}" class="inline">
+                        <button type="submit" class="text-text-secondary hover:text-expense p-1.5" title="Archive or delete category">
+                            <i class="fas fa-trash text-xs"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+            <p class="py-6 text-center text-text-secondary text-sm">No expense categories yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+
+<!-- Add Category Modal -->
+<div id="addCatModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50">
+    <div id="addCatContent" class="rounded-xl shadow-2xl border border-white/15 w-full max-w-md p-6 transform transition-[transform,opacity] duration-200 scale-95 opacity-0" style="background-color:#0D0C1D;">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-medium text-white">Add Category</h2>
+            <button type="button" id="closeAddCat" class="text-text-secondary hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form method="POST" action="{{ url_for('settings.add_category') }}" class="space-y-4">
+            <div>
+                <label class="block text-xs text-text-secondary mb-1.5">Category name</label>
+                <input type="text" name="name" required placeholder="e.g. Healthcare, Dividend" class="w-full border rounded-lg px-3.5 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-text-secondary mb-1.5">Type</label>
+                <select id="addCatType" name="type" required class="w-full border rounded-lg px-3.5 py-2 text-sm">
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                </select>
+            </div>
+            {% if has_is_fixed %}
+            <label id="addFixedWrap" class="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+                <input type="checkbox" name="is_fixed" class="rounded">
+                <span>Fixed recurring expense</span>
+            </label>
+            {% endif %}
+            <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+                <button type="button" id="cancelAddCat" class="px-4 py-2 text-sm text-text-secondary hover:text-white">Cancel</button>
+                <button type="submit" class="px-5 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Category Modal -->
+<div id="editCatModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50">
+    <div id="editCatContent" class="rounded-xl shadow-2xl border border-white/15 w-full max-w-md p-6 transform transition-[transform,opacity] duration-200 scale-95 opacity-0" style="background-color:#0D0C1D;">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-medium text-white">Edit Category</h2>
+            <button type="button" id="closeEditCat" class="text-text-secondary hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="editCatForm" method="POST" action="" class="space-y-4">
+            <div>
+                <label class="block text-xs text-text-secondary mb-1.5">Category name</label>
+                <input type="text" id="editCatName" name="name" required class="w-full border rounded-lg px-3.5 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-text-secondary mb-1.5">Status</label>
+                <select id="editCatStatus" name="is_active" class="w-full border rounded-lg px-3.5 py-2 text-sm">
+                    <option value="true">Active</option>
+                    <option value="false">Archived</option>
+                </select>
+            </div>
+            {% if has_is_fixed %}
+            <div id="editFixedWrap">
+                <label class="block text-xs text-text-secondary mb-1.5">Expense classification</label>
+                <select id="editCatFixed" name="is_fixed" class="w-full border rounded-lg px-3.5 py-2 text-sm">
+                    <option value="false">Variable</option>
+                    <option value="true">Fixed</option>
+                </select>
+            </div>
+            {% endif %}
+            <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+                <button type="button" id="cancelEditCat" class="px-4 py-2 text-sm text-text-secondary hover:text-white">Cancel</button>
+                <button type="submit" class="px-5 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const addModal = document.getElementById('addCatModal');
+    const addContent = document.getElementById('addCatContent');
+    const editModal = document.getElementById('editCatModal');
+    const editContent = document.getElementById('editCatContent');
+
+    function openM(m, c) { m.classList.remove('hidden'); m.classList.add('flex'); setTimeout(() => c.classList.remove('scale-95', 'opacity-0'), 15); }
+    function closeM(m, c) { c.classList.add('scale-95', 'opacity-0'); setTimeout(() => { m.classList.add('hidden'); m.classList.remove('flex'); }, 180); }
+
+    document.getElementById('openAddCategory').onclick = () => openM(addModal, addContent);
+    document.getElementById('closeAddCat').onclick = () => closeM(addModal, addContent);
+    document.getElementById('cancelAddCat').onclick = () => closeM(addModal, addContent);
+    document.getElementById('closeEditCat').onclick = () => closeM(editModal, editContent);
+    document.getElementById('cancelEditCat').onclick = () => closeM(editModal, editContent);
+
+    const addCatType = document.getElementById('addCatType');
+    const addFixedWrap = document.getElementById('addFixedWrap');
+    if (addCatType && addFixedWrap) {
+        addCatType.addEventListener('change', () => addFixedWrap.classList.toggle('hidden', addCatType.value !== 'expense'));
+    }
+
+    document.querySelectorAll('.edit-cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('editCatForm').action = `/settings/categories/edit/${btn.dataset.id}`;
+            document.getElementById('editCatName').value = btn.dataset.name;
+            document.getElementById('editCatStatus').value = btn.dataset.active;
+            const fixedWrap = document.getElementById('editFixedWrap');
+            const fixedSel = document.getElementById('editCatFixed');
+            if (fixedWrap && fixedSel) {
+                fixedWrap.classList.toggle('hidden', btn.dataset.type !== 'expense');
+                fixedSel.value = btn.dataset.fixed;
+            }
+            openM(editModal, editContent);
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Metronix{% endblock %}</title>
+    <link rel="icon" href="/static/images/logo.ico">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="/static/css/metronix.css">
+    <script src="/static/js/metronix.js"></script>
+
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    'bg-main':'#060512',
+                    'bg-sidebar':'#080716',
+                    'accent':'#575AD0',
+                    'income':'#00C896',
+                    'expense':'#FF5757',
+                    'text-primary':'#F1F5F9',
+                    'text-secondary':'#94A3B8',
+                    'card-bg':'#0D0C1D',
+                    'card-border':'rgba(241,245,249,0.08)',
+                    'glass':'rgba(241,245,249,0.04)'
+                },
+                fontFamily:{
+                    'dm-sans':['"IBM Plex Sans"','sans-serif'],
+                    'mono':['"IBM Plex Mono"','monospace']
+                },
+                borderRadius:{'xl':'0.75rem','2xl':'1rem'}
+            }
+        }
+    };
+    </script>
+    {% block head_extra %}{% endblock %}
+</head>
+
+<body class="bg-bg-main text-text-primary min-h-screen flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="bg-bg-sidebar w-64 flex flex-col h-screen fixed left-0 top-0 z-20">
+        <div class="p-4 border-b border-white/10 flex items-center justify-center">
+            <img src="/static/images/logo.png" alt="Metronix Logo" class="w-40 object-contain">
+        </div>
+
+        <nav class="flex-1 overflow-y-auto py-6 px-3 scrollbar-custom" aria-label="Primary Navigation">
+            <ul class="space-y-1">
+                {% set sidebar_items = [
+                    {'icon':'fas fa-chart-line','label':'Dashboard','page':'dashboard','endpoint':'dashboard.dashboard'},
+                    {'icon':'fas fa-exchange-alt','label':'Transactions','page':'transaction','endpoint':'transaction.transaction_page'},
+                    {'icon':'fas fa-credit-card','label':'Accounts','page':'account','endpoint':'account.account_dashboard'},
+                    {'icon':'fas fa-piggy-bank','label':'Budget','page':'budget','endpoint':'budget.budget_page'},
+                    {'icon':'fas fa-bullseye','label':'Goals','page':'goals','endpoint':'goals.goals_page'},
+                    {'icon':'fas fa-balance-scale','label':'Balance','page':'balance','endpoint':'balance.balance_page'},
+                    {'icon':'fas fa-chart-pie','label':'Investments','page':'investment','endpoint':'investment.investment_page'},
+                    {'icon':'fas fa-chart-bar','label':'Analytics','page':'analytics','endpoint':'analytics.analytics_page'},
+                    {'icon':'fas fa-file-alt','label':'Reports','page':'report','endpoint':'report.report_page'}
+                ] %}
+
+                {% for item in sidebar_items %}
+                <li>
+                    <a href="{{ url_for(item.endpoint) }}"
+                       class="sidebar-item {% if current_page == item.page %}active{% endif %}">
+                        <i class="{{ item.icon }}" aria-hidden="true"></i>
+                        <span>{{ item.label }}</span>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </nav>
+
+        <div class="p-4 border-t border-white/10 mt-auto space-y-1">
+            <a href="{{ url_for('settings.settings_page') }}"
+               class="sidebar-item {% if current_page == 'settings' %}active{% endif %}">
+                <i class="fas fa-cog" aria-hidden="true"></i>
+                <span>Settings</span>
+            </a>
+            <a href="{{ url_for('auth.logout') }}" class="sidebar-item">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                <span>Logout</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 ml-64 min-w-0 p-8 overflow-y-auto h-screen scrollbar-custom">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div id="mx-flash-container" class="mb-6 space-y-2">
+              {% for category, message in messages %}
+                <div class="flex items-center justify-between px-4 py-3 rounded-lg border text-sm {% if category == 'error' %}bg-expense/15 border-expense/40 text-expense{% else %}bg-income/15 border-income/40 text-income{% endif %}">
+                  <span>{{ message }}</span>
+                  <button type="button" onclick="this.parentElement.remove()" class="ml-4 opacity-70 hover:opacity-100" aria-label="Dismiss">
+                    <i class="fas fa-times text-xs"></i>
+                  </button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

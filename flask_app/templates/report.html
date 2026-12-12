@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Metronix | Yearly Report{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header & Actions -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-white mb-1">Yearly Report</h1>
+            <p class="text-text-secondary">Annual financial summary, PDF export, and local CSV/JSON archive</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <form method="GET" action="{{ url_for('report.report_page') }}" class="flex items-center gap-2">
+                <select name="year" onchange="this.form.submit()" class="border text-white rounded-lg px-3.5 py-2 text-sm mx-mono">
+                    {% for y in years %}
+                        <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+
+            <a href="{{ url_for('report.download_pdf', year=selected_year) }}" class="bg-accent hover:bg-accent/90 text-white font-medium py-2 px-4 rounded-lg flex items-center gap-2 text-sm transition-colors">
+                <i class="fas fa-file-pdf"></i>
+                <span>Download PDF ({{ selected_year }})</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Yearly KPI Summary -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="card p-5">
+            <p class="text-xs text-text-secondary mb-2">Total income ({{ selected_year }})</p>
+            <p class="text-2xl font-medium text-income mx-mono">RM {{ "{:,.2f}".format(report.total_income) }}</p>
+        </div>
+        <div class="card p-5">
+            <p class="text-xs text-text-secondary mb-2">Total expense ({{ selected_year }})</p>
+            <p class="text-2xl font-medium text-expense mx-mono">RM {{ "{:,.2f}".format(report.total_expense) }}</p>
+        </div>
+        <div class="card p-5">
+            <p class="text-xs text-text-secondary mb-2">Net cash flow</p>
+            <p class="text-2xl font-medium mx-mono {% if report.net_cash_flow >= 0 %}text-income{% else %}text-expense{% endif %}">
+                RM {{ "{:,.2f}".format(report.net_cash_flow) }}
+            </p>
+            <p class="text-xs text-text-secondary mx-mono mt-2">Savings rate: {{ report.savings_rate }}%</p>
+        </div>
+        <div class="card p-5">
+            <p class="text-xs text-text-secondary mb-2">Net worth change</p>
+            <p class="text-2xl font-medium mx-mono {% if report.nw_change >= 0 %}text-income{% else %}text-expense{% endif %}">
+                {% if report.nw_change >= 0 %}+{% else %}-{% endif %}RM {{ "{:,.2f}".format(report.nw_change|abs) }}
+            </p>
+            <p class="text-xs text-text-secondary mx-mono mt-2">RM {{ "{:,.2f}".format(report.nw_start) }} &rarr; RM {{ "{:,.2f}".format(report.nw_end) }}</p>
+        </div>
+    </section>
+
+    <!-- Income & Expense Breakdown -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-6">
+            <h2 class="text-base font-semibold text-white mb-4">Yearly Income Summary</h2>
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-white/10 text-text-secondary text-xs uppercase tracking-wider text-left">
+                        <th class="py-2.5">Category</th>
+                        <th class="py-2.5 text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                    {% for item in report.income_breakdown %}
+                    <tr>
+                        <td class="py-3 text-white">{{ item.category }}</td>
+                        <td class="py-3 text-right text-income font-medium mx-mono">RM {{ "{:,.2f}".format(item.total) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2" class="py-6 text-center text-text-secondary">No income recorded for {{ selected_year }}.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card p-6">
+            <h2 class="text-base font-semibold text-white mb-4">Yearly Expense Breakdown</h2>
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-white/10 text-text-secondary text-xs uppercase tracking-wider text-left">
+                        <th class="py-2.5">Category</th>
+                        <th class="py-2.5 text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                    {% for item in report.expense_breakdown %}
+                    <tr>
+                        <td class="py-3 text-white">{{ item.category }}</td>
+                        <td class="py-3 text-right text-expense font-medium mx-mono">RM {{ "{:,.2f}".format(item.total) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2" class="py-6 text-center text-text-secondary">No expenses recorded for {{ selected_year }}.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Net Worth & Investment Summary -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-6 space-y-3">
+            <h2 class="text-base font-semibold text-white">Net Worth (Start vs. End of Year)</h2>
+            <div class="flex justify-between py-2.5 border-b border-white/10 text-sm">
+                <span class="text-text-secondary">Start of Year ({{ report.nw_start_label }})</span>
+                <span class="text-white font-semibold mx-mono">RM {{ "{:,.2f}".format(report.nw_start) }}</span>
+            </div>
+            <div class="flex justify-between py-2.5 border-b border-white/10 text-sm">
+                <span class="text-text-secondary">End of Year ({{ report.nw_end_label }})</span>
+                <span class="text-white font-semibold mx-mono">RM {{ "{:,.2f}".format(report.nw_end) }}</span>
+            </div>
+            <div class="flex justify-between py-2.5 text-sm">
+                <span class="text-text-secondary">Change</span>
+                <span class="font-bold mx-mono {% if report.nw_change >= 0 %}text-income{% else %}text-expense{% endif %}">
+                    RM {{ "{:+,.2f}".format(report.nw_change) }}
+                </span>
+            </div>
+        </div>
+
+        <div class="card p-6 space-y-3">
+            <h2 class="text-base font-semibold text-white">Investment Summary</h2>
+            <div class="flex justify-between py-2.5 border-b border-white/10 text-sm">
+                <span class="text-text-secondary">Open Portfolio Value</span>
+                <span class="text-white font-semibold mx-mono">RM {{ "{:,.2f}".format(report.inv_summary.total_value) }}</span>
+            </div>
+            <div class="flex justify-between py-2.5 border-b border-white/10 text-sm">
+                <span class="text-text-secondary">Open Cost Basis</span>
+                <span class="text-white font-semibold mx-mono">RM {{ "{:,.2f}".format(report.inv_summary.total_cost) }}</span>
+            </div>
+            <div class="flex justify-between py-2.5 border-b border-white/10 text-sm">
+                <span class="text-text-secondary">Unrealized Gain / Loss</span>
+                <span class="font-semibold mx-mono {% if report.inv_summary.unrealized_gain >= 0 %}text-income{% else %}text-expense{% endif %}">
+                    RM {{ "{:+,.2f}".format(report.inv_summary.unrealized_gain) }} ({{ "{:+.2f}".format(report.inv_summary.unrealized_pct) }}%)
+                </span>
+            </div>
+            <div class="flex justify-between py-2.5 text-sm">
+                <span class="text-text-secondary">Realized Gain / Loss</span>
+                <span class="font-semibold mx-mono {% if report.inv_summary.realized_gain >= 0 %}text-income{% else %}text-expense{% endif %}">
+                    RM {{ "{:+,.2f}".format(report.inv_summary.realized_gain) }} ({{ "{:+.2f}".format(report.inv_summary.realized_pct) }}%)
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Data Export & Local Archive -->
+    <section class="card p-6">
+        <h2 class="text-base font-semibold text-white mb-1">Data Export & Archive ({{ selected_year }})</h2>
+        <p class="text-text-secondary text-sm mb-5">Download standardized local exports in CSV or JSON format.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {% for ds, label, icon in [
+                ('transactions', 'Transactions', 'fas fa-exchange-alt'),
+                ('assets', 'Assets', 'fas fa-wallet'),
+                ('liabilities', 'Liabilities', 'fas fa-credit-card'),
+                ('investments', 'Investments', 'fas fa-chart-pie')
+            ] %}
+            <div class="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col justify-between gap-3">
+                <div class="flex items-center gap-2.5 text-white font-medium text-sm">
+                    <i class="{{ icon }} text-text-secondary"></i>
+                    <span>{{ label }}</span>
+                </div>
+                <div class="flex gap-2">
+                    <a href="{{ url_for('report.export_data', year=selected_year, dataset=ds, format='csv') }}"
+                       class="flex-1 text-center text-xs font-medium py-1.5 rounded-lg bg-accent/20 text-indigo-300 hover:bg-accent hover:text-white transition-colors">
+                        CSV
+                    </a>
+                    <a href="{{ url_for('report.export_data', year=selected_year, dataset=ds, format='json') }}"
+                       class="flex-1 text-center text-xs font-medium py-1.5 rounded-lg bg-white/10 text-text-primary hover:bg-white/20 transition-colors">
+                        JSON
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

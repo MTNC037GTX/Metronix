@@ -1,9 +1,28 @@
-from flask import Blueprint, render_template, redirect, url_for, session, request
-from datetime import datetime
-from db import get_db_connection
-from psycopg2.extras import RealDictCursor
+from datetime import date, datetime
+from flask import Blueprint, flash, render_template, redirect, url_for, session, request
+from db import db_connection
 
 budget_bp = Blueprint('budget', __name__, url_prefix='/budget')
+
+FIXED_CATEGORY_KEYWORDS = ('utilit', 'rent', 'mortgage', 'loan', 'insurance', 'bill', 'internet', 'phone', 'subscription')
+
+
+def _has_column(cur, table_name, column_name):
+    cur.execute("""
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = %s
+          AND column_name = %s
+        LIMIT 1
+    """, (table_name, column_name))
+    return cur.fetchone() is not None
+
+
+def _pct_change(current, previous):
+    if previous <= 0:
+        return 0
+    return round(((current - previous) / previous) * 100, 1)
 
 
 @budget_bp.route('/', methods=['GET'])
@@ -12,90 +31,192 @@ def budget_page():
         return redirect(url_for('auth.login'))
 
     user_id = session['user_id']
+    today = date.today()
     now = datetime.now()
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=RealDictCursor)
+    selected_year = request.args.get('year', today.year, type=int) or today.year
+    selected_month = request.args.get('month', today.month, type=int) or today.month
+    if not (1 <= selected_month <= 12):
+        selected_month = today.month
 
-    # ---------------------------------------------------
-    # Ensure ALL expense categories have a budget row
-    # ---------------------------------------------------
-    cur.execute("""
-        INSERT INTO budgets (user_id, category_id, account_id, amount, created_at)
-        SELECT %s, c.id, 1, 0, %s
-        FROM categories c
-        WHERE c.type = 'expense'
-        AND NOT EXISTS (
-            SELECT 1 FROM budgets b
-            WHERE b.user_id = %s
-              AND b.category_id = c.id
-              AND b.account_id = 1
-        )
-    """, (user_id, now, user_id))
-    conn.commit()
+    prev_year, prev_month = (selected_year - 1, 12) if selected_month == 1 else (selected_year, selected_month - 1)
+    is_past_month = (selected_year, selected_month) < (today.year, today.month)
 
-    # ---------------------------------------------------
-    # Summary cards
-    # ---------------------------------------------------
-    cur.execute("""
-        SELECT COALESCE(SUM(amount), 0) AS total
-        FROM budgets
-        WHERE user_id = %s
-    """, (user_id,))
-    total_budgeted = cur.fetchone()['total']
+    with db_connection() as conn:
+        with conn.cursor() as cur:
+            has_period_cols = _has_column(cur, 'budgets', 'year') and _has_column(cur, 'budgets', 'month')
+            has_is_fixed = _has_column(cur, 'categories', 'is_fixed')
 
-    cur.execute("""
-        SELECT COALESCE(SUM(amount), 0) AS total
-        FROM transactions
-        WHERE user_id = %s
-          AND type = 'expense'
-          AND created_at >= %s
-    """, (user_id, month_start))
-    total_spent = cur.fetchone()['total']
+            if has_period_cols:
+                # Seed current/future month budgets from previous month (or 0) if missing
+                if not is_past_month:
+                    cur.execute("""
+                        INSERT INTO budgets (user_id, category_id, account_id, year, month, amount, created_at)
+                        SELECT
+                            %s,
+                            c.id,
+                            NULL,
+                            %s,
+                            %s,
+                            COALESCE((
+                                SELECT b_prev.amount
+                                FROM budgets b_prev
+                                WHERE b_prev.user_id = %s
+                                  AND b_prev.category_id = c.id
+                                  AND (b_prev.year, b_prev.month) < (%s, %s)
+                                ORDER BY b_prev.year DESC, b_prev.month DESC
+                                LIMIT 1
+                            ), 0),
+                            %s
+                        FROM categories c
+                        WHERE c.user_id = %s
+                          AND c.type = 'expense'
+                          AND NOT EXISTS (
+                              SELECT 1 FROM budgets b
+                              WHERE b.user_id = %s
+                                AND b.category_id = c.id
+                                AND b.year = %s
+                                AND b.month = %s
+                          )
+                    """, (
+                        user_id, selected_year, selected_month,
+                        user_id, selected_year, selected_month,
+                        now, user_id, user_id, selected_year, selected_month,
+                    ))
+                    conn.commit()
+
+                cur.execute("""
+                    SELECT COALESCE(SUM(amount), 0) AS total
+                    FROM budgets
+                    WHERE user_id = %s AND year = %s AND month = %s
+                """, (user_id, selected_year, selected_month))
+                total_budgeted = float(cur.fetchone()['total'] or 0)
+
+                cur.execute("""
+                    SELECT COALESCE(SUM(amount), 0) AS total
+                    FROM budgets
+                    WHERE user_id = %s AND year = %s AND month = %s
+                """, (user_id, prev_year, prev_month))
+                prev_budgeted = float(cur.fetchone()['total'] or 0)
+
+                fixed_select = "COALESCE(c.is_fixed, FALSE) AS is_fixed," if has_is_fixed else "FALSE AS is_fixed,"
+                cur.execute(f"""
+                    SELECT
+                        c.id AS category_id,
+                        c.name AS category_name,
+                        {fixed_select}
+                        COALESCE(b.amount, 0) AS budgeted,
+                        COALESCE((
+                            SELECT SUM(t.amount)
+                            FROM transactions t
+                            WHERE t.user_id = %s
+                              AND t.category_id = c.id
+                              AND t.type = 'expense'
+                              AND EXTRACT(YEAR FROM t.date) = %s
+                              AND EXTRACT(MONTH FROM t.date) = %s
+                        ), 0) AS spent
+                    FROM categories c
+                    LEFT JOIN budgets b
+                      ON b.category_id = c.id
+                     AND b.user_id = %s
+                     AND b.year = %s
+                     AND b.month = %s
+                    WHERE c.user_id = %s
+                      AND c.type = 'expense'
+                    ORDER BY c.name
+                """, (
+                    user_id, selected_year, selected_month,
+                    user_id, selected_year, selected_month,
+                    user_id,
+                ))
+                category_budgets = cur.fetchall()
+            else:
+                # Fallback before year/month columns are migrated
+                cur.execute("""
+                    INSERT INTO budgets (user_id, category_id, account_id, amount, created_at)
+                    SELECT %s, c.id, NULL, 0, %s
+                    FROM categories c
+                    WHERE c.user_id = %s
+                      AND c.type = 'expense'
+                      AND NOT EXISTS (
+                          SELECT 1 FROM budgets b
+                          WHERE b.user_id = %s
+                            AND b.category_id = c.id
+                      )
+                """, (user_id, now, user_id, user_id))
+                conn.commit()
+
+                cur.execute("""
+                    SELECT COALESCE(SUM(amount), 0) AS total
+                    FROM budgets
+                    WHERE user_id = %s
+                """, (user_id,))
+                total_budgeted = float(cur.fetchone()['total'] or 0)
+                prev_budgeted = total_budgeted
+
+                fixed_select = "COALESCE(c.is_fixed, FALSE) AS is_fixed," if has_is_fixed else "FALSE AS is_fixed,"
+                cur.execute(f"""
+                    SELECT
+                        c.id AS category_id,
+                        c.name AS category_name,
+                        {fixed_select}
+                        b.amount AS budgeted,
+                        COALESCE((
+                            SELECT SUM(t.amount)
+                            FROM transactions t
+                            WHERE t.user_id = %s
+                              AND t.category_id = c.id
+                              AND t.type = 'expense'
+                              AND EXTRACT(YEAR FROM t.date) = %s
+                              AND EXTRACT(MONTH FROM t.date) = %s
+                        ), 0) AS spent
+                    FROM categories c
+                    JOIN budgets b
+                      ON b.category_id = c.id
+                     AND b.user_id = %s
+                    WHERE c.user_id = %s
+                      AND c.type = 'expense'
+                    ORDER BY c.name
+                """, (user_id, selected_year, selected_month, user_id, user_id))
+                category_budgets = cur.fetchall()
+
+            # Selected month & previous month expenses for MoM %
+            cur.execute("""
+                SELECT COALESCE(SUM(amount), 0) AS total
+                FROM transactions
+                WHERE user_id = %s
+                  AND type = 'expense'
+                  AND EXTRACT(YEAR FROM date) = %s
+                  AND EXTRACT(MONTH FROM date) = %s
+            """, (user_id, selected_year, selected_month))
+            total_spent = float(cur.fetchone()['total'] or 0)
+
+            cur.execute("""
+                SELECT COALESCE(SUM(amount), 0) AS total
+                FROM transactions
+                WHERE user_id = %s
+                  AND type = 'expense'
+                  AND EXTRACT(YEAR FROM date) = %s
+                  AND EXTRACT(MONTH FROM date) = %s
+            """, (user_id, prev_year, prev_month))
+            prev_spent = float(cur.fetchone()['total'] or 0)
 
     remaining_budget = total_budgeted - total_spent
     budget_used_percent = round((total_spent / total_budgeted) * 100) if total_budgeted > 0 else 0
-
-    budget_change_percent = 0
-    spent_change_percent = 0
-
-    # ---------------------------------------------------
-    # Category-level budgets (expense only)
-    # ---------------------------------------------------
-    cur.execute("""
-        SELECT
-            c.id AS category_id,
-            c.name AS category_name,
-            b.amount AS budgeted,
-            COALESCE((
-                SELECT SUM(t.amount)
-                FROM transactions t
-                WHERE t.user_id = %s
-                  AND t.category_id = c.id
-                  AND t.type = 'expense'
-                  AND t.created_at >= %s
-            ), 0) AS spent
-        FROM categories c
-        JOIN budgets b
-          ON b.category_id = c.id
-         AND b.user_id = %s
-         AND b.account_id = 1
-        WHERE c.type = 'expense'
-        ORDER BY c.name
-    """, (user_id, month_start, user_id))
-
-    category_budgets = cur.fetchall()
+    budget_change_percent = _pct_change(total_budgeted, prev_budgeted)
+    spent_change_percent = _pct_change(total_spent, prev_spent)
 
     for item in category_budgets:
+        item['budgeted'] = float(item['budgeted'] or 0)
+        item['spent'] = float(item['spent'] or 0)
         item['remaining'] = item['budgeted'] - item['spent']
         item['used_percent'] = min(
             round((item['spent'] / item['budgeted']) * 100) if item['budgeted'] > 0 else 0,
             100
         )
-
-    cur.close()
-    conn.close()
+        if not has_is_fixed:
+            lower = (item['category_name'] or '').lower()
+            item['is_fixed'] = any(k in lower for k in FIXED_CATEGORY_KEYWORDS)
 
     return render_template(
         'budget.html',
@@ -106,40 +227,84 @@ def budget_page():
         budget_change_percent=budget_change_percent,
         spent_change_percent=spent_change_percent,
         category_budgets=category_budgets,
-        current_page='budget'
+        selected_year=selected_year,
+        selected_month=selected_month,
+        is_past_month=is_past_month,
+        has_is_fixed=has_is_fixed,
+        current_page='budget',
     )
 
 
-# ---------------------------------------------------
-# Edit Budget
-# ---------------------------------------------------
 @budget_bp.route('/edit', methods=['POST'])
 def edit_budget():
     if 'user_id' not in session:
         return redirect(url_for('auth.login'))
 
     user_id = session['user_id']
-    category_id = request.form.get('category_id')
-    amount = request.form.get('amount')
+    today = date.today()
 
     try:
-        amount = float(amount)
+        category_id = int(request.form.get('category_id', ''))
+        amount = float(request.form.get('amount', ''))
+        year = int(request.form.get('year') or today.year)
+        month = int(request.form.get('month') or today.month)
     except (TypeError, ValueError):
         return redirect(url_for('budget.budget_page'))
 
-    conn = get_db_connection()
-    cur = conn.cursor()
+    if amount < 0 or not (1 <= month <= 12):
+        flash('Budget amount cannot be negative.', 'error')
+        return redirect(url_for('budget.budget_page', year=year, month=month))
 
-    cur.execute("""
-        UPDATE budgets
-        SET amount = %s
-        WHERE user_id = %s
-          AND category_id = %s
-          AND account_id = 1
-    """, (amount, user_id, category_id))
+    # Historical budgets are immutable
+    if (year, month) < (today.year, today.month):
+        flash('Past month budgets are locked and cannot be edited.', 'error')
+        return redirect(url_for('budget.budget_page', year=year, month=month))
 
-    conn.commit()
-    cur.close()
-    conn.close()
+    with db_connection() as conn:
+        with conn.cursor() as cur:
+            if _has_column(cur, 'budgets', 'year') and _has_column(cur, 'budgets', 'month'):
+                cur.execute("""
+                    UPDATE budgets
+                    SET amount = %s
+                    WHERE user_id = %s
+                      AND category_id = %s
+                      AND year = %s
+                      AND month = %s
+                """, (amount, user_id, category_id, year, month))
+            else:
+                cur.execute("""
+                    UPDATE budgets
+                    SET amount = %s
+                    WHERE user_id = %s
+                      AND category_id = %s
+                """, (amount, user_id, category_id))
+            conn.commit()
 
-    return redirect(url_for('budget.budget_page'))
+    return redirect(url_for('budget.budget_page', year=year, month=month))
+
+
+@budget_bp.route('/toggle_fixed/<int:category_id>', methods=['POST'])
+def toggle_fixed(category_id):
+    if 'user_id' not in session:
+        return redirect(url_for('auth.login'))
+
+    user_id = session['user_id']
+    year = request.form.get('year')
+    month = request.form.get('month')
+
+    with db_connection() as conn:
+        with conn.cursor() as cur:
+            if _has_column(cur, 'categories', 'is_fixed'):
+                cur.execute("""
+                    UPDATE categories
+                    SET is_fixed = NOT COALESCE(is_fixed, FALSE)
+                    WHERE id = %s AND user_id = %s AND type = 'expense'
+                """, (category_id, user_id))
+                conn.commit()
+
+    params = {}
+    if year:
+        params['year'] = year
+    if month:
+        params['month'] = month
+    return redirect(url_for('budget.budget_page', **params))

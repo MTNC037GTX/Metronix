@@ -1,0 +1,359 @@
+/* Metronix Design System — Quiet, Exact Dark Financial Ledger */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --mx-bg: #060512;
+  --mx-sidebar: #080716;
+  --mx-surface: #0D0C1D;
+  --mx-surface-hover: #121126;
+  --mx-border: rgba(241, 245, 249, 0.08);
+  --mx-border-hover: rgba(241, 245, 249, 0.14);
+  --mx-accent: #575AD0;
+  --mx-accent-hover: #6467DB;
+  --mx-income: #00C896;
+  --mx-expense: #FF5757;
+  --mx-amber: #F59E0B;
+  --mx-text: #F1F5F9;
+  --mx-text-secondary: #94A3B8;
+  --mx-text-muted: #64748B;
+  --mx-font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mx-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --mx-ease: 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html {
+  font-size: 16px;
+}
+
+html, body {
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--mx-bg) !important;
+  background-image: none !important;
+  color: var(--mx-text) !important;
+  font-family: var(--mx-font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Standardized +2px typography scale across all pages (sidebar excluded) */
+main {
+  font-size: 16px;
+}
+
+main .text-\[10px\] { font-size: 12px !important; }
+main .text-\[11px\] { font-size: 13px !important; }
+main .text-xs       { font-size: 14px !important; line-height: 1.4; }
+main .text-sm       { font-size: 16px !important; line-height: 1.5; }
+main .text-base     { font-size: 18px !important; line-height: 1.5; }
+main .text-lg       { font-size: 20px !important; line-height: 1.4; }
+main .text-xl       { font-size: 22px !important; line-height: 1.35; }
+main .text-2xl      { font-size: 26px !important; line-height: 1.3; }
+main .text-3xl      { font-size: 32px !important; line-height: 1.25; }
+main .text-4xl      { font-size: 38px !important; line-height: 1.2; }
+
+main h1 {
+  font-size: 34px !important;
+  line-height: 1.25;
+  font-weight: 500 !important;
+  letter-spacing: -0.015em;
+}
+
+main h2 {
+  font-size: 22px !important;
+  line-height: 1.35;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em;
+}
+
+main h2.mx-section-title {
+  font-size: 24px !important;
+}
+
+main h3 {
+  font-weight: 500 !important;
+  letter-spacing: -0.01em;
+}
+
+main table,
+main table td,
+main table th {
+  font-size: 16px !important;
+}
+
+th {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 500 !important;
+}
+
+/* Tabular numerals for aligned financial figures */
+.font-mono,
+.mx-num,
+.mx-mono,
+td,
+.text-4xl,
+.text-3xl,
+.text-2xl,
+.text-xl {
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-mono {
+  font-family: var(--mx-font-mono);
+}
+
+/* Prevent CSS Grid & Flex children from squeezing charts */
+.grid > *,
+main > section,
+.card {
+  min-width: 0;
+}
+
+/* Flat raised card surface with quiet hairline border */
+.card {
+  padding: 1.5rem;
+  background: var(--mx-surface) !important;
+  border: 1px solid var(--mx-border) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  transition: background-color var(--mx-ease), border-color var(--mx-ease) !important;
+}
+
+.card:hover {
+  border-color: var(--mx-border-hover) !important;
+  box-shadow: none !important;
+}
+
+/* Quiet flat sidebar (locked at 256px width and 16px font size across every page) */
+aside.bg-bg-sidebar {
+  width: 256px !important;
+  background: var(--mx-sidebar) !important;
+  border-right: 1px solid var(--mx-border);
+  transition: transform var(--mx-ease);
+  z-index: 30 !important;
+  overflow: visible !important;
+}
+
+aside.bg-bg-sidebar > div:first-child {
+  padding: 16px !important;
+}
+
+aside.bg-bg-sidebar nav {
+  padding: 12px 12px 24px !important;
+}
+
+aside.bg-bg-sidebar nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+aside.bg-bg-sidebar nav ul > li {
+  margin-top: 0 !important;
+}
+
+aside.bg-bg-sidebar > div:last-child {
+  padding: 16px !important;
+}
+
+main.ml-64 {
+  margin-left: 256px !important;
+  transition: margin-left var(--mx-ease), padding-left var(--mx-ease);
+}
+
+/* Sidebar show/hide arrow button inside nav bar above Dashboard */
+.mx-sidebar-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+#mx-sidebar-toggle {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(241, 245, 249, 0.04);
+  border: 1px solid var(--mx-border);
+  color: var(--mx-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--mx-ease), background-color var(--mx-ease), border-color var(--mx-ease);
+}
+
+#mx-sidebar-toggle:hover {
+  color: var(--mx-text);
+  background: rgba(241, 245, 249, 0.08);
+  border-color: var(--mx-border-hover);
+}
+
+body.mx-sidebar-collapsed aside.bg-bg-sidebar {
+  transform: translateX(-100%);
+}
+
+body.mx-sidebar-collapsed main.ml-64 {
+  margin-left: 0 !important;
+  padding-left: 64px !important;
+}
+
+body.mx-sidebar-collapsed #mx-sidebar-toggle {
+  position: fixed;
+  top: 16px;
+  left: 272px;
+  background: var(--mx-surface);
+  border-color: var(--mx-border-hover);
+}
+
+/* Progress bars (fallback outside Tailwind @apply) */
+.progress-bar {
+  height: 8px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.progress-value {
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--mx-accent);
+  transition: width 0.6s ease;
+}
+
+.sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--mx-text-secondary) !important;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--mx-ease), color var(--mx-ease) !important;
+}
+
+.sidebar-item:hover {
+  background-color: rgba(241, 245, 249, 0.05) !important;
+  color: var(--mx-text) !important;
+}
+
+.sidebar-item.active {
+  background: rgba(241, 245, 249, 0.07) !important;
+  color: var(--mx-text) !important;
+  box-shadow: inset 0 0 0 1px var(--mx-border);
+}
+
+.sidebar-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--mx-accent);
+}
+
+.sidebar-item i {
+  width: 18px;
+  font-size: 14px;
+  text-align: center;
+  color: inherit;
+}
+
+/* Chart containers */
+.mx-chart {
+  width: 100% !important;
+  min-width: 0;
+  display: block;
+}
+
+/* Accessible focus rings & pointer cursors */
+button,
+a,
+select,
+input[type="submit"],
+[role="button"] {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--mx-accent);
+  outline-offset: 2px;
+}
+
+/* Crisp form controls */
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="month"],
+input[type="email"],
+input[type="password"],
+select,
+textarea {
+  background-color: #080716;
+  border-color: rgba(241, 245, 249, 0.12);
+  color: var(--mx-text);
+  color-scheme: dark;
+  transition: border-color var(--mx-ease), background-color var(--mx-ease);
+}
+
+/* Hide native black month calendar icon and make the full input box open the picker */
+input[type="month"] {
+  position: relative;
+  cursor: pointer;
+}
+
+input[type="month"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Sleek scrollbars */
+body,
+.scrollbar-custom {
+  scrollbar-width: thin;
+  scrollbar-color: #1f1e3a #060512;
+}
+
+body::-webkit-scrollbar,
+.scrollbar-custom::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body::-webkit-scrollbar-track,
+.scrollbar-custom::-webkit-scrollbar-track {
+  background: #060512;
+}
+
+body::-webkit-scrollbar-thumb,
+.scrollbar-custom::-webkit-scrollbar-thumb {
+  background-color: #1f1e3a;
+  border-radius: 999px;
+}
+
+body::-webkit-scrollbar-thumb:hover,
+.scrollbar-custom::-webkit-scrollbar-thumb:hover {
+  background-color: #32305c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

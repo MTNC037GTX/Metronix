@@ -1,216 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Metronix | Account</title>
-  <link rel="icon" href="/static/images/logo.ico">
+{% extends "base.html" %}
+{% block title %}Metronix | Accounts{% endblock %}
 
-  <!-- Tailwind -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Font Awesome -->
-  <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-
-  <!-- Google Font -->
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-
-  <!-- Tailwind Config -->
-    <script>
-    tailwind.config = {
-        theme: {
-        extend: {
-            colors: {
-            'bg-main':'#030112',
-            'bg-sidebar':'#0A0621',
-            'accent':'#575AD0',
-            'income':'#00C896',
-            'expense':'#FF5757',
-            'text-primary':'#E2E8F0',
-            'text-secondary':'#94A3B8',
-            'card-bg':'rgba(255,255,255,0.05)',
-            'card-border':'rgba(255,255,255,0.1)',
-            'glass':'rgba(97,93,161,0.15)'
-            },
-            fontFamily:{'dm-sans':['"DM Sans"','sans-serif']},
-            spacing:{'18':'4.5rem','22':'5.5rem'},
-            boxShadow:{'card':'0 8px 32px rgba(0,0,0,0.2)','card-hover':'0 12px 40px rgba(87,90,208,0.15)'},
-            borderRadius:{'xl':'1rem','2xl':'1.5rem'}
-        }
-        }
-    };
-    </script>
-
-    <!-- Scrollbar -->
-    <style>
-    /* Modal and main scrollable containers */
-    .scrollbar-custom::-webkit-scrollbar {
-        width: 8px;
-    }
-    .scrollbar-custom::-webkit-scrollbar-track {
-        background: #0a0721;
-        border-radius: 4px;
-    }
-    .scrollbar-custom::-webkit-scrollbar-thumb {
-        background-color: #1e1d42;
-        border-radius: 4px;
-        border: 2px solid #0a0721;
-    }
-    .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-        background-color: #35325f;
-    }
-    .scrollbar-custom {
-        scrollbar-width: thin;
-        scrollbar-color: #1e1d42 #0a0721;
-    }
-
-    /* Global page scrollbar */
-    body::-webkit-scrollbar {
-        width: 8px;
-    }
-    body::-webkit-scrollbar-track {
-        background: #0a0721;
-        border-radius: 4px;
-    }
-    body::-webkit-scrollbar-thumb {
-        background-color: #1e1d42;
-        border-radius: 4px;
-        border: 2px solid #0a0721;
-    }
-    body::-webkit-scrollbar-thumb:hover {
-        background-color: #35325f;
-    }
-
-    /* Firefox support for global scrollbar */
-    body {
-        scrollbar-width: thin;
-        scrollbar-color: #1e1d42 #0a0721;
-    }
-    </style>
-
-
-  <style type="text/tailwindcss">
-  @layer utilities {
-    .glass-effect { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-    
-    /* Sidebar items */
-    .sidebar-item { 
-      @apply flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300 cursor-pointer text-text-secondary; 
-    }
-    .sidebar-item.active { 
-      @apply bg-accent/20 text-accent; 
-    }
-    .sidebar-item:not(.active):hover { 
-      @apply bg-white/5; 
-    }
-
-    /* Other dashboard styles */
-    .card { @apply bg-card-bg rounded-xl p-6 shadow-card border border-card-border transition-all duration-300 hover:shadow-card-hover; }
-    .progress-bar { @apply h-2 rounded-full overflow-hidden bg-white/10; }
-    .progress-value { @apply h-full rounded-full bg-accent transition-all duration-1000 ease-out; }
-  }
-  </style>
-
-
-  <!-- Global styles -->
-  <style>
-    body { font-family: 'DM Sans', sans-serif; }
-
-    .sidebar-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1rem;      /* same as dashboard */
-      border-radius: 1rem;        /* same as dashboard */
-      color: #94A3B8;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .sidebar-item:hover {
-      background-color: rgba(87, 90, 208, 0.12);
-      color: #ffffff;
-    }
-
-    .sidebar-item.active {
-      background-color: rgba(87, 90, 208, 0.18);
-      color: #ffffff;
-    }
-
-    .sidebar-item i {
-      width: 1.25rem;
-      text-align: center;
-    }
-  </style>
-</head>
-
-<body class="bg-bg-main font-dm-sans text-text-primary min-h-screen flex overflow-hidden">
-
-  <!-- Sidebar -->
-    <aside class="bg-bg-sidebar w-64 flex flex-col h-screen fixed left-0 top-0 z-10">
-
-        <!-- Logo -->
-        <div class="p-4 border-b border-white/10 flex justify-center">
-        <img src="../static/images/logo.png" alt="Metronix Logo" class="w-40 object-contain">
-        </div>
-
-        <!-- Navigation -->
-        <nav class="flex-1 overflow-y-auto py-6 px-3">
-            <ul class="space-y-1">
-                {% set sidebar_items = [
-                {'icon':'fas fa-chart-line','label':'Dashboard','page':'dashboard'},
-                {'icon':'fas fa-exchange-alt','label':'Transaction','page':'transaction'},
-                {'icon':'fas fa-credit-card','label':'Account','page':'account'},
-                {'icon':'fas fa-piggy-bank','label':'Budget','page':'budget'},
-                {'icon':'fas fa-bullseye','label':'Goals','page':'goals'},
-                {'icon':'fas fa-balance-scale','label':'Balance','page':'balance'},
-                {'icon':'fas fa-chart-pie','label':'Investment','page':'investment'},
-                {'icon':'fas fa-chart-bar','label':'Analytics','page':'analytics'},
-                {'icon':'fas fa-file-alt','label':'Report','page':'report'}
-                ] %}
-
-                {% set existing_pages = {
-                    'dashboard': 'dashboard.dashboard',
-                    'transaction': 'transaction.transaction_page',
-                    'account': 'account.account_dashboard',
-                    'budget': 'budget.budget_page',
-                    'goals': 'goals.goals_page',
-                    'balance': 'balance.balance_page'
-                } %}
-
-                {% for item in sidebar_items %}
-                <li>
-                {% if item.page in existing_pages %}
-                    <a href="{{ url_for(existing_pages[item.page]) }}" 
-                    class="sidebar-item {% if current_page == item.page %}active{% endif %}" 
-                    style="color: #E2E8F0;">
-                    <i class="{{ item.icon }} w-5 text-center"></i>
-                    <span>{{ item.label }}</span>
-                    </a>
-                {% else %}
-                    <div class="sidebar-item" style="color: #A0AEC0; cursor: default;">
-                    <i class="{{ item.icon }} w-5 text-center"></i>
-                    <span>{{ item.label }}</span>
-                    </div>
-                {% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-        </nav>
-
-        <!-- Logout -->
-        <div class="p-4 border-t border-white/10 mt-auto">
-            <a href="{{ url_for('auth.logout') }}" class="sidebar-item">
-                <i class="fas fa-sign-out-alt w-5 text-center"></i>
-                <span>Logout</span>
-            </a>
-        </div>
-
-    </aside>
-
-  <!-- Main -->
-    <main class="flex-1 ml-64 p-8 overflow-y-auto h-screen">
-        <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+{% block content %}
+<div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             
             <!-- Title -->
             <div>
@@ -285,20 +77,48 @@
             {% if accounts_by_type[type] is defined and accounts_by_type[type]|length > 0 %}
             <section>
                 <!-- Section Header -->
-                <div class="flex items-center mb-6">
-                    {% set first_acct = accounts_by_type[type][0] %}
-                    <div class="w-10 h-10 rounded-lg {{ first_acct.bg_color }} flex items-center justify-center mr-3">
-                        <i class="{{ first_acct.icon }} {{ first_acct.icon_color }} text-xl"></i>
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center">
+                        {% set first_acct = accounts_by_type[type][0] %}
+                        <div class="w-10 h-10 rounded-lg {{ first_acct.bg_color }} flex items-center justify-center mr-3">
+                            <i class="{{ first_acct.icon }} {{ first_acct.icon_color }} text-xl"></i>
+                        </div>
+                        <h2 class="text-xl font-bold text-white">
+                            {{ type }}
+                        </h2>
                     </div>
-                    <h2 class="text-xl font-bold text-white">
-                        {{ type }}
-                    </h2>
+                    {% if type == 'Investment' %}
+                    <a href="{{ url_for('investment.investment_page') }}" class="text-sm text-indigo-300 hover:text-white flex items-center gap-1.5 transition-colors">
+                        <span>Manage Holdings</span>
+                        <i class="fas fa-arrow-right text-xs"></i>
+                    </a>
+                    {% endif %}
                 </div>
 
                 <!-- Accounts Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 {% if type == 'Investment' %}lg:grid-cols-4{% endif %} gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {% for acct in accounts_by_type[type] %}
                     <!-- Account Card -->
+                    {% if acct.type|lower == 'investment' %}
+                    <a href="{{ url_for('investment.investment_page') }}" class="card account-card cursor-pointer block">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center">
+                                <div class="w-12 h-12 rounded-lg {{ acct.bg_color }} flex items-center justify-center mr-4">
+                                    <i class="{{ acct.icon }} {{ acct.icon_color }} text-xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-white font-semibold">{{ acct.name }}</h3>
+                                    <span class="text-xs text-text-secondary">Synced from Investments</span>
+                                </div>
+                            </div>
+                            <span class="bg-green-500/20 text-green-500 text-xs px-2 py-1 rounded-full">Active</span>
+                        </div>
+                        <div class="mb-4">
+                            <p class="text-gray-400 text-sm mb-1">Total Portfolio Value</p>
+                            <p class="text-2xl font-bold text-white">RM {{ "{:,.2f}".format(acct.balance) }}</p>
+                        </div>
+                    </a>
+                    {% else %}
                     <div
                         class="card account-card cursor-pointer"
                         onclick="
@@ -316,7 +136,7 @@
                                     <!-- <span class="text-gray-400 text-sm">{{ acct.type }}</span> -->
                                 </div>
                             </div>
-                            <span class="bg-green-500/20 text-green-500 text-xs px-2 py-1 rounded-full">
+                            <span class="{% if acct.is_active %}bg-green-500/20 text-green-500{% else %}bg-gray-500/20 text-gray-400{% endif %} text-xs px-2 py-1 rounded-full">
                                 {% if acct.is_active %}Active{% else %}Archived{% endif %}
                             </span>
                         </div>
@@ -328,6 +148,7 @@
                             </p>
                         </div>
                     </div>
+                    {% endif %}
 
                     <!-- Account Modal -->
                     <div
@@ -394,6 +215,37 @@
                                     {% endif %}
                                 </div>
                             </div>
+
+                            <!-- Modal Footer Actions -->
+                            <div class="p-6 border-t border-gray-800 flex justify-between items-center gap-3">
+                                {% if acct.type|lower == 'investment' %}
+                                <a href="{{ url_for('investment.investment_page') }}" class="px-4 py-2 bg-accent/20 text-indigo-300 border border-accent/40 rounded-lg hover:bg-accent hover:text-white transition-colors text-sm">
+                                    <i class="fas fa-chart-pie mr-1"></i> View Investment Holdings
+                                </a>
+                                {% else %}
+                                <span></span>
+                                {% endif %}
+                                <div class="flex space-x-3">
+                                    <button
+                                        type="button"
+                                        class="edit-account-btn px-4 py-2 border border-gray-700 text-text-primary rounded-lg hover:bg-white/5 transition-colors text-sm"
+                                        data-id="{{ acct.id }}"
+                                        data-name="{{ acct.name }}"
+                                        data-type="{{ acct.type|lower }}"
+                                        data-active="{{ 'true' if acct.is_active else 'false' }}"
+                                    >
+                                        <i class="fas fa-pen mr-1"></i> Edit
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="delete-account-btn px-4 py-2 bg-expense/20 text-expense border border-expense/40 rounded-lg hover:bg-expense/30 transition-colors text-sm"
+                                        data-id="{{ acct.id }}"
+                                        data-name="{{ acct.name }}"
+                                    >
+                                        <i class="fas fa-archive mr-1"></i> Archive / Delete
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     {% endfor %}
@@ -454,7 +306,6 @@
                             <option value="cash">Cash</option>
                             <option value="ewallet">E-Wallet</option>
                             <option value="savings">Savings</option>
-                            <option value="investment">Investment</option>
                             <option value="property">Property</option>
                             <option value="real estate">Real Estate</option>
                             <option value="credit">Credit Card</option>
@@ -511,6 +362,119 @@
                 </button>
             </div>
 
+        </div>
+    </div>
+
+    <!-- Edit Account Popup -->
+    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden" id="editAccountModal">
+        <div
+            class="rounded-xl shadow-2xl border border-gray-700 w-full max-w-md max-h-[90vh] overflow-y-auto transform transition-all-300 scale-95 opacity-0"
+            id="editAccountContent"
+            style="background-color:#0a0721;"
+        >
+            <div class="p-6 border-b border-gray-800">
+                <h2 class="text-xl font-bold text-white">Edit Account</h2>
+                <p class="text-text-secondary text-sm">Update account details or status</p>
+            </div>
+
+            <div class="p-6">
+                <form id="editAccountForm" method="POST" action="">
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-text-secondary mb-2">Account Name</label>
+                        <input
+                            id="editAccountName"
+                            name="name"
+                            type="text"
+                            required
+                            style="background-color:#030112;"
+                            class="w-full border border-gray-700 text-text-primary rounded-lg py-2 px-4 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all-300"
+                        >
+                    </div>
+
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-text-secondary mb-2">Account Type</label>
+                        <select
+                            id="editAccountType"
+                            name="type"
+                            required
+                            style="background-color:#030112;"
+                            class="w-full border border-gray-700 text-text-primary rounded-lg py-2 px-4 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all-300"
+                        >
+                            <option value="cash">Cash</option>
+                            <option value="ewallet">E-Wallet</option>
+                            <option value="savings">Savings</option>
+                            <option value="property">Property</option>
+                            <option value="real estate">Real Estate</option>
+                            <option value="credit">Credit Card</option>
+                            <option value="short-term loan">Short-Term Loan</option>
+                            <option value="long-term loan">Long-Term Loan</option>
+                            <option value="other assets">Other Assets</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-text-secondary mb-2">Status</label>
+                        <select
+                            id="editAccountStatus"
+                            name="is_active"
+                            style="background-color:#030112;"
+                            class="w-full border border-gray-700 text-text-primary rounded-lg py-2 px-4 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all-300"
+                        >
+                            <option value="true">Active</option>
+                            <option value="false">Archived</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+
+            <div class="p-6 border-t border-gray-800 flex justify-end space-x-4">
+                <button
+                    type="button"
+                    class="px-6 py-2 border border-gray-700 text-text-secondary rounded-lg hover:text-white transition-all-300"
+                    style="background-color:#030112;"
+                    id="cancel-edit-account-btn"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    form="editAccountForm"
+                    class="px-6 py-2 rounded-lg text-white transition-all-300"
+                    style="background-color:#4f52bf;"
+                >
+                    Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Archive / Delete Account Popup -->
+    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden" id="deleteAccountModal">
+        <div
+            class="rounded-xl shadow-2xl border border-gray-700 w-full max-w-md transform transition-all-300 scale-95 opacity-0 p-6"
+            id="deleteAccountContent"
+            style="background-color:#0a0721;"
+        >
+            <h2 class="text-xl font-bold text-white mb-2">Archive or Delete Account</h2>
+            <p class="text-text-secondary text-sm mb-6">
+                Remove <span id="deleteAccountName" class="text-white font-medium"></span>? Accounts with existing transactions or linked goals/investments will be archived instead of deleted.
+            </p>
+            <form id="deleteAccountForm" method="POST" action="" class="flex justify-end space-x-3">
+                <button
+                    type="button"
+                    id="cancel-delete-account-btn"
+                    class="px-5 py-2 border border-gray-700 text-text-secondary rounded-lg hover:text-white transition-all-300"
+                    style="background-color:#030112;"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    class="px-5 py-2 bg-expense rounded-lg text-white hover:opacity-90 transition-all-300"
+                >
+                    Confirm
+                </button>
+            </form>
         </div>
     </div>
 
@@ -583,8 +547,59 @@
         cancelAddBtn.addEventListener('click', () => {
             closeAddAccountModal();
         });
+
+        // Edit & Archive/Delete Account Popups
+        const editAccountModal = document.getElementById('editAccountModal');
+        const editAccountContent = document.getElementById('editAccountContent');
+        const editAccountForm = document.getElementById('editAccountForm');
+        const deleteAccountModal = document.getElementById('deleteAccountModal');
+        const deleteAccountContent = document.getElementById('deleteAccountContent');
+        const deleteAccountForm = document.getElementById('deleteAccountForm');
+
+        function closeDetailModal(id) {
+            const modal = document.getElementById(`accountDetailModal-${id}`);
+            const content = document.getElementById(`detailModalContent-${id}`);
+            if (modal && content) {
+                content.classList.add('scale-95', 'opacity-0');
+                modal.classList.add('hidden');
+            }
+        }
+
+        function closeEditAccountModal() {
+            editAccountContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => editAccountModal.classList.add('hidden'), 200);
+        }
+
+        function closeDeleteAccountModal() {
+            deleteAccountContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => deleteAccountModal.classList.add('hidden'), 200);
+        }
+
+        document.getElementById('cancel-edit-account-btn').addEventListener('click', closeEditAccountModal);
+        document.getElementById('cancel-delete-account-btn').addEventListener('click', closeDeleteAccountModal);
+        editAccountModal.addEventListener('click', (e) => { if (e.target === editAccountModal) closeEditAccountModal(); });
+        deleteAccountModal.addEventListener('click', (e) => { if (e.target === deleteAccountModal) closeDeleteAccountModal(); });
+
+        document.querySelectorAll('.edit-account-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                closeDetailModal(btn.dataset.id);
+                editAccountForm.action = `/account/edit/${btn.dataset.id}`;
+                document.getElementById('editAccountName').value = btn.dataset.name;
+                document.getElementById('editAccountType').value = btn.dataset.type;
+                document.getElementById('editAccountStatus').value = btn.dataset.active;
+                editAccountModal.classList.remove('hidden');
+                setTimeout(() => editAccountContent.classList.remove('scale-95', 'opacity-0'), 10);
+            });
+        });
+
+        document.querySelectorAll('.delete-account-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                closeDetailModal(btn.dataset.id);
+                deleteAccountForm.action = `/account/delete/${btn.dataset.id}`;
+                document.getElementById('deleteAccountName').textContent = btn.dataset.name;
+                deleteAccountModal.classList.remove('hidden');
+                setTimeout(() => deleteAccountContent.classList.remove('scale-95', 'opacity-0'), 10);
+            });
+        });
     </script>
-
-
-</body>
-</html>
+{% endblock %}

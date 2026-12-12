@@ -188,7 +188,7 @@ UPDATED METRONIX MODULE BLUEPRINT
 CROSS CUTTING SYSTEM CONCERNS
     These are not modules, but they are mandatory.
 
-        1. Authentication: minimal, single user, password protected
+        1. Authentication: minimal, password protected
         2. Validation: backend enforced, frontend assisted
         3. Auditability: timestamps everywhere
         4. Performance: optimized for monthly and yearly queries

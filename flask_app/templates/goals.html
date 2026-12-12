@@ -1,218 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Metronix | Personal Balance</title>
-    <link rel="icon" href="/static/images/logo.ico">
+{% extends "base.html" %}
+{% block title %}Metronix | Financial Goals{% endblock %}
 
-    <!-- Tailwind -->
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <!-- Font Awesome -->
-    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-
-    <!-- Google Font -->
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-
-    <!-- ECharts Library -->
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
-
-    <!-- Tailwind Config -->
-    <script>
-    tailwind.config = {
-        theme: {
-        extend: {
-            colors: {
-            'bg-main':'#030112',
-            'bg-sidebar':'#0A0621',
-            'accent':'#575AD0',
-            'income':'#00C896',
-            'expense':'#FF5757',
-            'text-primary':'#E2E8F0',
-            'text-secondary':'#94A3B8',
-            'card-bg':'rgba(255,255,255,0.05)',
-            'card-border':'rgba(255,255,255,0.1)',
-            'glass':'rgba(97,93,161,0.15)'
-            },
-            fontFamily:{'dm-sans':['"DM Sans"','sans-serif']},
-            spacing:{'18':'4.5rem','22':'5.5rem'},
-            boxShadow:{'card':'0 8px 32px rgba(0,0,0,0.2)','card-hover':'0 12px 40px rgba(87,90,208,0.15)'},
-            borderRadius:{'xl':'1rem','2xl':'1.5rem'}
-        }
-        }
-    };
-    </script>
-
-    <!-- Scrollbar -->
-    <style>
-    /* Modal and main scrollable containers */
-    .scrollbar-custom::-webkit-scrollbar {
-        width: 8px;
-    }
-    .scrollbar-custom::-webkit-scrollbar-track {
-        background: #0a0721;
-        border-radius: 4px;
-    }
-    .scrollbar-custom::-webkit-scrollbar-thumb {
-        background-color: #1e1d42;
-        border-radius: 4px;
-        border: 2px solid #0a0721;
-    }
-    .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-        background-color: #35325f;
-    }
-    .scrollbar-custom {
-        scrollbar-width: thin;
-        scrollbar-color: #1e1d42 #0a0721;
-    }
-
-    /* Global page scrollbar */
-    body::-webkit-scrollbar {
-        width: 8px;
-    }
-    body::-webkit-scrollbar-track {
-        background: #0a0721;
-        border-radius: 4px;
-    }
-    body::-webkit-scrollbar-thumb {
-        background-color: #1e1d42;
-        border-radius: 4px;
-        border: 2px solid #0a0721;
-    }
-    body::-webkit-scrollbar-thumb:hover {
-        background-color: #35325f;
-    }
-
-    /* Firefox support for global scrollbar */
-    body {
-        scrollbar-width: thin;
-        scrollbar-color: #1e1d42 #0a0721;
-    }
-    </style>
-
-  <style type="text/tailwindcss">
-  @layer utilities {
-    .glass-effect { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-    
-    /* Sidebar items */
-    .sidebar-item { 
-      @apply flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300 cursor-pointer text-text-secondary; 
-    }
-    .sidebar-item.active { 
-      @apply bg-accent/20 text-accent; 
-    }
-    .sidebar-item:not(.active):hover { 
-      @apply bg-white/5; 
-    }
-
-    /* Other dashboard styles */
-    .card { @apply bg-card-bg rounded-xl p-6 shadow-card border border-card-border transition-all duration-300 hover:shadow-card-hover; }
-    .progress-bar { @apply h-2 rounded-full overflow-hidden bg-white/10; }
-    .progress-value { @apply h-full rounded-full bg-accent transition-all duration-1000 ease-out; }
-  }
-  </style>
-
-
-  <!-- Global styles -->
-  <style>
-    body { font-family: 'DM Sans', sans-serif; }
-
-    .sidebar-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1rem;      /* same as dashboard */
-      border-radius: 1rem;        /* same as dashboard */
-      color: #94A3B8;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .sidebar-item:hover {
-      background-color: rgba(87, 90, 208, 0.12);
-      color: #ffffff;
-    }
-
-    .sidebar-item.active {
-      background-color: rgba(87, 90, 208, 0.18);
-      color: #ffffff;
-    }
-
-    .sidebar-item i {
-      width: 1.25rem;
-      text-align: center;
-    }
-  </style>
-</head>
-
-<body class="bg-bg-main font-dm-sans text-text-primary min-h-screen flex overflow-hidden">
-
-  <!-- Sidebar -->
-    <aside class="bg-bg-sidebar w-64 flex flex-col h-screen fixed left-0 top-0 z-10">
-
-        <!-- Logo -->
-        <div class="p-4 border-b border-white/10 flex justify-center">
-        <img src="../static/images/logo.png" alt="Metronix Logo" class="w-40 object-contain">
-        </div>
-
-        <!-- Navigation -->
-        <nav class="flex-1 overflow-y-auto py-6 px-3">
-            <ul class="space-y-1">
-                {% set sidebar_items = [
-                {'icon':'fas fa-chart-line','label':'Dashboard','page':'dashboard'},
-                {'icon':'fas fa-exchange-alt','label':'Transaction','page':'transaction'},
-                {'icon':'fas fa-credit-card','label':'Account','page':'account'},
-                {'icon':'fas fa-piggy-bank','label':'Budget','page':'budget'},
-                {'icon':'fas fa-bullseye','label':'Goals','page':'goals'},
-                {'icon':'fas fa-balance-scale','label':'Balance','page':'balance'},
-                {'icon':'fas fa-chart-pie','label':'Investment','page':'investment'},
-                {'icon':'fas fa-chart-bar','label':'Analytics','page':'analytics'},
-                {'icon':'fas fa-file-alt','label':'Report','page':'report'}
-                ] %}
-
-                {% set existing_pages = {
-                    'dashboard': 'dashboard.dashboard',
-                    'transaction': 'transaction.transaction_page',
-                    'account': 'account.account_dashboard',
-                    'budget': 'budget.budget_page',
-                    'goals': 'goals.goals_page',
-                    'balance': 'balance.balance_page'
-                } %}
-
-                {% for item in sidebar_items %}
-                <li>
-                {% if item.page in existing_pages %}
-                    <a href="{{ url_for(existing_pages[item.page]) }}" 
-                    class="sidebar-item {% if current_page == item.page %}active{% endif %}" 
-                    style="color: #E2E8F0;">
-                    <i class="{{ item.icon }} w-5 text-center"></i>
-                    <span>{{ item.label }}</span>
-                    </a>
-                {% else %}
-                    <div class="sidebar-item" style="color: #A0AEC0; cursor: default;">
-                    <i class="{{ item.icon }} w-5 text-center"></i>
-                    <span>{{ item.label }}</span>
-                    </div>
-                {% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-        </nav>
-
-        <!-- Logout -->
-        <div class="p-4 border-t border-white/10 mt-auto">
-            <a href="{{ url_for('auth.logout') }}" class="sidebar-item">
-                <i class="fas fa-sign-out-alt w-5 text-center"></i>
-                <span>Logout</span>
-            </a>
-        </div>
-
-    </aside>
-
-  <!-- Main -->
-    <main class="flex-1 ml-64 p-8 overflow-y-auto h-screen">
-        <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+{% block content %}
+<div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             
             <!-- Title -->
             <div>
@@ -312,10 +102,7 @@
             </div>
         </section>
 
-        <!-- Goals List -->
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-            {% for goal in goals %}
+        {% macro render_goal_card(goal) %}
             <div
                 class="card bg-card-bg rounded-xl border border-card-border overflow-hidden card-hover goal-card"
                 data-goal-type="{{ goal.goal_type }}">
@@ -342,17 +129,42 @@
                             </div>
                         </div>
 
-                        <span
-                            class="px-2 py-1 text-xs rounded-full
-                            {% if goal.status == 'on_track' %}
-                                bg-income/10 text-income
-                            {% elif goal.status == 'at_risk' %}
-                                bg-expense/10 text-expense
-                            {% else %}
-                                bg-accent/10 text-accent
-                            {% endif %}">
-                            {{ goal.status_label }}
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="px-2 py-1 text-xs rounded-full
+                                {% if goal.status == 'on_track' %}
+                                    bg-income/10 text-income
+                                {% elif goal.status == 'at_risk' %}
+                                    bg-expense/10 text-expense
+                                {% else %}
+                                    bg-accent/10 text-accent
+                                {% endif %}">
+                                {{ goal.status_label }}
+                            </span>
+                            <button
+                                type="button"
+                                class="edit-goal-btn text-text-secondary hover:text-white transition-colors p-1"
+                                title="Edit Goal"
+                                data-id="{{ goal.id }}"
+                                data-name="{{ goal.name }}"
+                                data-type="{{ goal.goal_type }}"
+                                data-target="{{ goal.target_amount }}"
+                                data-current="{{ goal.current_amount }}"
+                                data-date="{{ goal.target_date_iso }}"
+                                data-account="{{ goal.linked_account_id or '' }}"
+                            >
+                                <i class="fas fa-pen text-xs"></i>
+                            </button>
+                            <button
+                                type="button"
+                                class="delete-goal-btn text-text-secondary hover:text-expense transition-colors p-1"
+                                title="Delete Goal"
+                                data-id="{{ goal.id }}"
+                                data-name="{{ goal.name }}"
+                            >
+                                <i class="fas fa-trash text-xs"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Progress -->
@@ -410,8 +222,34 @@
 
                 </div>
             </div>
-            {% endfor %}
+        {% endmacro %}
 
+        {% set active_goals = goals | rejectattr('status', 'equalto', 'completed') | list %}
+        {% set completed_goals = goals | selectattr('status', 'equalto', 'completed') | list %}
+
+        <!-- Goals List -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {% for goal in active_goals %}
+                {{ render_goal_card(goal) }}
+            {% else %}
+                <div class="card col-span-full text-center text-text-secondary py-8">
+                    No active in-progress goals.
+                </div>
+            {% endfor %}
+        </section>
+
+        <!-- Completed Goals -->
+        <section class="mt-10">
+            <h2 class="text-xl font-medium text-white mb-4">Completed Goals</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {% for goal in completed_goals %}
+                    {{ render_goal_card(goal) }}
+                {% else %}
+                    <div class="card col-span-full text-center text-text-secondary py-8">
+                        No completed goals yet.
+                    </div>
+                {% endfor %}
+            </div>
         </section>
 
 
@@ -511,9 +349,114 @@
         </div>
 
 
-    </main>
+        <!-- Edit Goal Popup -->
+        <div id="editGoalModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+            <div
+                id="editGoalContent"
+                class="rounded-xl shadow-2xl border border-gray-700 w-full max-w-lg max-h-[90vh] overflow-y-auto transform transition-all-300 scale-95 opacity-0"
+                style="background-color:#0a0721;"
+            >
+                <div class="flex justify-between items-center px-6 py-4 border-b border-gray-700">
+                    <h2 class="text-lg font-semibold text-white">Edit Goal</h2>
+                    <button type="button" id="closeEditGoal" class="text-text-secondary hover:text-white">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
 
-    <!-- JS for Add Goal Popup -->
+                <form id="editGoalForm" class="p-6 space-y-4" method="POST" action="">
+                    <div>
+                        <label class="block text-sm text-text-secondary mb-1">Goal Name</label>
+                        <input type="text" id="editGoalName" name="name" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required autocomplete="off">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm text-text-secondary mb-1">Goal Type</label>
+                        <select
+                            id="editGoalType" name="goal_type"
+                            class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white appearance-none"
+                            style="background-color: #16142c; color: white;"
+                            required
+                        >
+                            <option value="savings">Savings Goal</option>
+                            <option value="debt">Debt Reduction Goal</option>
+                            <option value="net_worth">Net Worth Goal</option>
+                            <option value="investment">Investment Goal</option>
+                            <option value="income">Income Target Goal</option>
+                        </select>
+                    </div>
+
+                    <div id="editLinkedAccountWrapper" class="hidden">
+                        <label class="block text-sm text-text-secondary mb-1">Linked Account</label>
+                        <select
+                            id="editLinkedAccount"
+                            name="linked_account_id"
+                            class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white appearance-none"
+                            style="background-color: #16142c; color: white; max-height: 160px; overflow-y: auto;"
+                        >
+                            <option value="">Select account</option>
+                            {% for acc in accounts %}
+                                <option value="{{ acc.id }}">{{ acc.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm text-text-secondary mb-1">Target Amount</label>
+                        <input type="number" id="editTargetAmount" name="target_amount" step="0.01" min="0.01" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required>
+                    </div>
+
+                    <div id="editCurrentAmountWrapper" class="hidden">
+                        <label class="block text-sm text-text-secondary mb-1">Current Amount</label>
+                        <input type="number" id="editCurrentAmount" name="current_amount" step="0.01" min="0" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm text-text-secondary mb-1">Target Date</label>
+                        <input type="date" id="editTargetDate" name="target_date" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required>
+                    </div>
+
+                    <div class="flex justify-end pt-4 border-t border-gray-700">
+                        <button type="button" id="cancelEditGoal" class="px-4 py-2 text-text-secondary hover:text-white mr-3">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-accent text-white rounded-lg hover:opacity-90">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Delete Goal Popup -->
+        <div id="deleteGoalModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+            <div
+                id="deleteGoalContent"
+                class="rounded-xl shadow-2xl border border-gray-700 w-full max-w-md transform transition-all-300 scale-95 opacity-0 p-6"
+                style="background-color:#0a0721;"
+            >
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-white">Delete Goal</h2>
+                    <button type="button" id="closeDeleteGoal" class="text-text-secondary hover:text-white">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <p class="text-text-secondary text-sm mb-6">
+                    Are you sure you want to delete <span id="deleteGoalName" class="text-white font-medium"></span>? This action cannot be undone.
+                </p>
+                <form id="deleteGoalForm" method="POST" action="" class="flex justify-end gap-3">
+                    <button type="button" id="cancelDeleteGoal" class="px-4 py-2 text-text-secondary hover:text-white">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-expense text-white rounded-lg hover:opacity-90">
+                        Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+{% endblock %}
+
+{% block scripts %}
+<!-- JS for Add Goal Popup -->
     <script>
         const modal = document.getElementById('addGoalModal');
         const modalContent = document.getElementById('modalContent');
@@ -549,9 +492,83 @@
                 linkedAccountWrapper.classList.add('hidden');
             }
         };
+
+        // Edit Goal Popup
+        const editModal = document.getElementById('editGoalModal');
+        const editContent = document.getElementById('editGoalContent');
+        const editForm = document.getElementById('editGoalForm');
+        const editGoalType = document.getElementById('editGoalType');
+        const editLinkedWrapper = document.getElementById('editLinkedAccountWrapper');
+        const editCurrentWrapper = document.getElementById('editCurrentAmountWrapper');
+
+        function syncEditFields() {
+            if (linkedRequiredTypes.includes(editGoalType.value)) {
+                editLinkedWrapper.classList.remove('hidden');
+                editCurrentWrapper.classList.add('hidden');
+            } else {
+                editLinkedWrapper.classList.add('hidden');
+                if (editGoalType.value === 'net_worth') {
+                    editCurrentWrapper.classList.add('hidden');
+                } else {
+                    editCurrentWrapper.classList.remove('hidden');
+                }
+            }
+        }
+
+        editGoalType.onchange = syncEditFields;
+
+        const closeEditModal = () => {
+            editContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                editModal.classList.add('hidden');
+                editModal.classList.remove('flex');
+            }, 200);
+        };
+
+        document.getElementById('closeEditGoal').onclick = closeEditModal;
+        document.getElementById('cancelEditGoal').onclick = closeEditModal;
+
+        document.querySelectorAll('.edit-goal-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                editForm.action = `/goals/edit/${btn.dataset.id}`;
+                document.getElementById('editGoalName').value = btn.dataset.name;
+                editGoalType.value = btn.dataset.type;
+                document.getElementById('editLinkedAccount').value = btn.dataset.account;
+                document.getElementById('editTargetAmount').value = btn.dataset.target;
+                document.getElementById('editCurrentAmount').value = btn.dataset.current;
+                document.getElementById('editTargetDate').value = btn.dataset.date;
+                syncEditFields();
+
+                editModal.classList.remove('hidden');
+                editModal.classList.add('flex');
+                setTimeout(() => editContent.classList.remove('scale-95', 'opacity-0'), 20);
+            });
+        });
+
+        // Delete Goal Popup
+        const deleteModal = document.getElementById('deleteGoalModal');
+        const deleteContent = document.getElementById('deleteGoalContent');
+        const deleteForm = document.getElementById('deleteGoalForm');
+
+        const closeDeleteModal = () => {
+            deleteContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                deleteModal.classList.add('hidden');
+                deleteModal.classList.remove('flex');
+            }, 200);
+        };
+
+        document.getElementById('closeDeleteGoal').onclick = closeDeleteModal;
+        document.getElementById('cancelDeleteGoal').onclick = closeDeleteModal;
+
+        document.querySelectorAll('.delete-goal-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                deleteForm.action = `/goals/delete/${btn.dataset.id}`;
+                document.getElementById('deleteGoalName').textContent = btn.dataset.name;
+                deleteModal.classList.remove('hidden');
+                deleteModal.classList.add('flex');
+                setTimeout(() => deleteContent.classList.remove('scale-95', 'opacity-0'), 20);
+            });
+        });
     </script>
-
-    
-
-</body>
-</html>
+{% endblock %}

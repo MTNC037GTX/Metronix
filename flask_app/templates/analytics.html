@@ -1,0 +1,568 @@
+{% extends "base.html" %}
+{% block title %}Metronix | Analytics{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header + Section 8: Global Time Filter Bar -->
+    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div>
+            <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-white mb-1">Analytics</h1>
+            <p class="text-text-secondary mx-mono">
+                {{ window.start.strftime('%d %b %Y') }} &rarr; {{ window.end.strftime('%d %b %Y') }}
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('analytics.analytics_page') }}" class="flex flex-wrap items-center gap-2 card !p-3">
+            <select id="periodSelect" name="period" class="border text-sm rounded-lg px-3 py-1.5">
+                <option value="month" {% if window.period == 'month' %}selected{% endif %}>Month</option>
+                <option value="quarter" {% if window.period == 'quarter' %}selected{% endif %}>Quarter</option>
+                <option value="year" {% if window.period == 'year' %}selected{% endif %}>Year</option>
+                <option value="custom" {% if window.period == 'custom' %}selected{% endif %}>Custom Range</option>
+            </select>
+
+            <select id="yearSelect" name="year" class="border text-sm rounded-lg px-3 py-1.5 mx-mono {% if window.period == 'custom' %}hidden{% endif %}">
+                {% for y in years %}
+                    <option value="{{ y }}" {% if y == window.year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+
+            <select id="monthSelect" name="month" class="border text-sm rounded-lg px-3 py-1.5 {% if window.period != 'month' %}hidden{% endif %}">
+                {% for m_num, m_name in [(1,'Jan'),(2,'Feb'),(3,'Mar'),(4,'Apr'),(5,'May'),(6,'Jun'),(7,'Jul'),(8,'Aug'),(9,'Sep'),(10,'Oct'),(11,'Nov'),(12,'Dec')] %}
+                    <option value="{{ m_num }}" {% if m_num == window.month %}selected{% endif %}>{{ m_name }}</option>
+                {% endfor %}
+            </select>
+
+            <select id="quarterSelect" name="quarter" class="border text-sm rounded-lg px-3 py-1.5 mx-mono {% if window.period != 'quarter' %}hidden{% endif %}">
+                {% for q in [1,2,3,4] %}
+                    <option value="{{ q }}" {% if q == window.quarter %}selected{% endif %}>Q{{ q }}</option>
+                {% endfor %}
+            </select>
+
+            <input id="startDate" type="date" name="start_date" value="{{ window.start.strftime('%Y-%m-%d') }}" class="border text-sm rounded-lg px-3 py-1.5 mx-mono {% if window.period != 'custom' %}hidden{% endif %}">
+            <input id="endDate" type="date" name="end_date" value="{{ window.end.strftime('%Y-%m-%d') }}" class="border text-sm rounded-lg px-3 py-1.5 mx-mono {% if window.period != 'custom' %}hidden{% endif %}">
+
+            <button type="submit" class="bg-accent hover:bg-accent/90 text-white text-sm font-medium px-4 py-1.5 rounded-lg">Apply</button>
+        </form>
+    </div>
+
+    <!-- 1. Financial Overview + Cashflow Analytics -->
+    <section class="space-y-4">
+        <h2 class="mx-section-title font-medium text-white">1. Financial overview & cashflow</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Total income</p>
+                <p class="text-2xl font-medium text-income mt-1.5 mx-mono">RM {{ "{:,.2f}".format(total_income) }}</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Total expense</p>
+                <p class="text-2xl font-medium text-expense mt-1.5 mx-mono">RM {{ "{:,.2f}".format(total_expense) }}</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Net cash flow</p>
+                <p class="text-2xl font-medium mx-mono {% if net_cash_flow >= 0 %}text-income{% else %}text-expense{% endif %} mt-1.5">
+                    RM {{ "{:,.2f}".format(net_cash_flow) }}
+                </p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Savings rate</p>
+                <p class="text-2xl font-medium text-white mt-1.5 mx-mono">{{ savings_rate }}%</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Avg daily spend</p>
+                <p class="text-2xl font-medium text-white mt-1.5 mx-mono">RM {{ "{:,.2f}".format(avg_daily_spending) }}</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Cash runway</p>
+                <p class="text-2xl font-medium text-white mt-1.5 mx-mono">
+                    {% if cash_runway_months is not none %}{{ cash_runway_months }} {{ 'month' if cash_runway_months == 1 else 'months' }}{% else %}--{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 lg:col-span-2">
+                <h3 class="text-lg font-medium text-white mb-4">Net Cash Flow Trend</h3>
+                <div id="cashflowChart" class="mx-chart" style="width: 100%; height: 290px;"></div>
+            </div>
+            <div class="card p-6 flex flex-col">
+                <h3 class="text-lg font-medium text-white mb-4">Savings Rate Benchmark</h3>
+                <div class="flex-1 flex flex-col justify-center">
+                    <p class="text-4xl font-medium mx-mono {% if savings_rate >= 20 %}text-income{% else %}text-amber-400{% endif %} mb-5">{{ savings_rate }}%</p>
+                    <div class="relative w-full h-3 bg-white/10 rounded-full overflow-hidden">
+                        <div class="h-full {% if savings_rate >= 20 %}bg-income{% elif savings_rate >= 0 %}bg-amber-400{% else %}bg-expense{% endif %}" style="width: {{ [0, [savings_rate, 100]|min]|max }}%"></div>
+                        <div class="absolute top-0 bottom-0 w-0.5 bg-white/70" style="left: 20%;" title="20% Target"></div>
+                        <div class="absolute top-0 bottom-0 w-0.5 bg-cyan-tech" style="left: 50%;" title="50% Strong"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-text-secondary mx-mono mt-2.5">
+                        <span>0%</span><span>20% Target</span><span>50% Strong</span><span>100%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. Income Analytics -->
+    <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-1.5 h-5 rounded-full bg-income"></span>
+                <h2 class="mx-section-title font-medium text-white">2. Income Analytics</h2>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs mx-mono">
+                <span class="px-3 py-1 rounded-full {% if income_growth >= 0 %}bg-income/15 text-income{% else %}bg-expense/15 text-expense{% endif %}">
+                    Growth: {{ "{:+.1f}".format(income_growth) }}%
+                </span>
+                <span class="px-3 py-1 rounded-full bg-white/10 text-text-primary">
+                    Volatility: {{ volatility_label }} (CV {{ inc_cv }})
+                </span>
+                <span class="px-3 py-1 rounded-full bg-accent/15 text-indigo-300">
+                    Top Source: {{ best_income_source }} ({{ top_source_share }}%)
+                </span>
+                {% if income_dependency_risk %}
+                <span class="px-3 py-1 rounded-full bg-expense/20 text-expense">
+                    <i class="fas fa-exclamation-triangle mr-1"></i> Dependency Risk (&gt;70%)
+                </span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Income Trend</h3>
+                <div id="incomeTrendChart" class="mx-chart" style="width: 100%; height: 280px;"></div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Income by Source</h3>
+                <div id="incomeSourceChart" class="mx-chart" style="width: 100%; height: 280px;"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. Expense Analytics -->
+    <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-1.5 h-5 rounded-full bg-expense"></span>
+                <h2 class="mx-section-title font-medium text-white">3. Expense Analytics</h2>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs mx-mono">
+                <span class="px-3 py-1 rounded-full {% if expense_growth <= 0 %}bg-income/15 text-income{% else %}bg-expense/15 text-expense{% endif %}">
+                    Growth: {{ "{:+.1f}".format(expense_growth) }}%
+                </span>
+                <span class="px-3 py-1 rounded-full bg-white/10 text-text-primary">
+                    Fixed {{ fixed_ratio }}% / Variable {{ variable_ratio }}%
+                </span>
+                {% if anomalies %}
+                <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-400">
+                    {{ anomalies|length }} Anomaly Month(s)
+                </span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 lg:col-span-2">
+                <h3 class="text-lg font-medium text-white mb-4">Expense Trend & Anomaly Detection</h3>
+                <div id="expenseTrendChart" class="mx-chart" style="width: 100%; height: 290px;"></div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Top 5 Expense Categories</h3>
+                <div class="space-y-4">
+                    {% for item in top5_expenses %}
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="text-white font-medium">{{ loop.index }}. {{ item.name }}</span>
+                            <span class="text-text-secondary mx-mono text-xs">RM {{ "{:,.2f}".format(item.amount) }} ({{ item.share }}%)</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                            <div class="h-full bg-expense rounded-full" style="width: {{ item.share }}%"></div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-text-secondary text-sm">No expenses recorded in this period.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Expense by Category</h3>
+                <div id="expenseCatChart" class="mx-chart" style="width: 100%; height: 280px;"></div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Fixed vs. Variable Mix</h3>
+                <div id="fixedVarChart" class="mx-chart" style="width: 100%; height: 280px;"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Category-Level Analytics -->
+    <section class="space-y-4">
+        <div class="flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-accent"></span>
+            <h2 class="mx-section-title font-medium text-white">4. Category-Level Analytics</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for cat in category_analytics %}
+            <div class="card p-5 space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="font-semibold text-white">{{ cat.name }}</span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full mx-mono {% if cat.slope > 0 %}bg-expense/15 text-expense{% elif cat.slope < 0 %}bg-income/15 text-income{% else %}bg-white/10 text-text-secondary{% endif %}">
+                        {{ "{:+.1f}".format(cat.slope) }}/mo
+                    </span>
+                </div>
+                <div class="flex justify-between text-xs text-text-secondary mx-mono">
+                    <span>Actual: RM {{ "{:,.2f}".format(cat.actual) }}</span>
+                    <span>Budget: RM {{ "{:,.2f}".format(cat.budget) }} ({{ cat.utilization }}%)</span>
+                </div>
+                <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full {% if cat.color_band == 'green' %}bg-income{% elif cat.color_band == 'yellow' %}bg-amber-400{% else %}bg-expense{% endif %}" style="width: {{ [cat.utilization, 100]|min }}%"></div>
+                </div>
+                <div id="catMini-{{ loop.index0 }}" class="mx-chart" style="width: 100%; height: 85px;"></div>
+            </div>
+            {% else %}
+            <p class="text-text-secondary text-sm">No expense categories configured.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- 5. Budget Performance Analytics -->
+    <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-1.5 h-5 rounded-full bg-amber-400"></span>
+                <h2 class="mx-section-title font-medium text-white">5. Budget Performance Analytics</h2>
+            </div>
+            {% if chronic_overspend %}
+            <span class="text-xs px-3 py-1 rounded-full bg-expense/20 text-expense">
+                <i class="fas fa-fire mr-1"></i> Chronic Overspend (3+ months): {{ chronic_overspend|join(', ') }}
+            </span>
+            {% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Period actual / budget</p>
+                <p class="text-2xl font-medium text-white mt-1.5 mx-mono">RM {{ "{:,.2f}".format(total_budgeted_actual) }} / RM {{ "{:,.2f}".format(total_period_budget) }}</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Overspend</p>
+                <p class="text-2xl font-medium text-expense mt-1.5 mx-mono">RM {{ "{:,.2f}".format(overspend_amount) }}</p>
+            </div>
+            <div class="card p-5">
+                <p class="text-sm text-text-secondary">Underspend</p>
+                <p class="text-2xl font-medium text-income mt-1.5 mx-mono">RM {{ "{:,.2f}".format(underspend_amount) }}</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Budget vs. Actual by Category</h3>
+                <div id="budgetVsActualChart" class="mx-chart" style="width: 100%; height: 300px;"></div>
+            </div>
+            <div class="card p-6 overflow-x-auto scrollbar-custom">
+                <h3 class="text-lg font-medium text-white mb-4">6-Month Utilization Heatmap</h3>
+                <table class="w-full text-xs">
+                    <thead>
+                        <tr class="text-text-secondary border-b border-white/10 uppercase tracking-wider">
+                            <th class="py-2.5 text-left">Category</th>
+                            {% for lbl in hm_month_labels %}
+                            <th class="py-2.5 text-center mx-mono">{{ lbl }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                        {% for row in budget_heatmap %}
+                        <tr>
+                            <td class="py-2.5 pr-2 font-medium text-white whitespace-nowrap">
+                                {{ row.name }}
+                                {% if row.chronic %}<span class="ml-1 text-expense font-bold" title="Chronic overspend (3+ months)">!</span>{% endif %}
+                            </td>
+                            {% for c in row.cells %}
+                            <td class="py-1.5 px-1 text-center mx-mono">
+                                <span class="inline-block w-full py-1.5 rounded-md font-medium {% if c.band == 'green' %}bg-income/20 text-income{% elif c.band == 'yellow' %}bg-amber-400/20 text-amber-300{% else %}bg-expense/25 text-expense{% endif %}">
+                                    {{ c.pct|round|int }}%
+                                </span>
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Asset & Net Worth Analytics -->
+    <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-1.5 h-5 rounded-full bg-income"></span>
+                <h2 class="mx-section-title font-medium text-white">6. Asset & Net Worth Analytics</h2>
+            </div>
+            <div class="flex gap-2 text-xs mx-mono">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-white">Net Worth: RM {{ "{:,.2f}".format(current_net_worth) }}</span>
+                <span class="px-3 py-1 rounded-full {% if nw_change >= 0 %}bg-income/15 text-income{% else %}bg-expense/15 text-expense{% endif %}">
+                    Change: {{ "{:+,.2f}".format(nw_change) }} ({{ "{:+.1f}".format(nw_growth_rate) }}%)
+                </span>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 lg:col-span-2">
+                <h3 class="text-lg font-medium text-white mb-4">Net Worth Trajectory & Monthly Delta</h3>
+                <div id="netWorthChart" class="mx-chart" style="width: 100%; height: 310px;"></div>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Asset Class Breakdown</h3>
+                <div id="assetBreakdownChart" class="mx-chart" style="width: 100%; height: 310px;"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 7. Financial Goal Analytics -->
+    <section class="space-y-4 pb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-1.5 h-5 rounded-full bg-accent"></span>
+                <h2 class="mx-section-title font-medium text-white">7. Financial Goal Analytics</h2>
+            </div>
+            <div class="flex gap-1.5 text-xs bg-white/5 p-1 rounded-lg border border-white/10">
+                <button type="button" class="goal-ana-filter-btn px-3 py-1 rounded-md bg-accent text-white font-medium" data-filter="in_progress">In Progress</button>
+                <button type="button" class="goal-ana-filter-btn px-3 py-1 rounded-md text-text-secondary hover:text-white" data-filter="completed">Completed</button>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 lg:col-span-2 overflow-x-auto scrollbar-custom">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-white/10 text-text-secondary text-xs uppercase tracking-wider text-left">
+                            <th class="py-2.5 pr-3">Goal</th>
+                            <th class="py-2.5 px-2 text-right">Progress</th>
+                            <th class="py-2.5 px-2 text-right">Remaining</th>
+                            <th class="py-2.5 px-2 text-right">Req. Monthly</th>
+                            <th class="py-2.5 px-2">Forecast</th>
+                            <th class="py-2.5 pl-2">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="goalAnalyticsTbody" class="divide-y divide-white/5">
+                        {% for g in goal_analytics %}
+                        <tr class="goal-ana-row" data-goal-status="{{ 'completed' if g.status == 'Completed' else 'in_progress' }}">
+                            <td class="py-3 pr-3">
+                                <p class="font-medium text-white">{{ g.name }}</p>
+                                <div class="w-36 h-1.5 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+                                    <div class="h-full bg-accent rounded-full" style="width: {{ g.progress_pct }}%"></div>
+                                </div>
+                            </td>
+                            <td class="py-3 px-2 text-right text-white mx-mono">{{ g.progress_pct }}%</td>
+                            <td class="py-3 px-2 text-right text-text-secondary mx-mono">RM {{ "{:,.2f}".format(g.remaining) }}</td>
+                            <td class="py-3 px-2 text-right text-white mx-mono">RM {{ "{:,.2f}".format(g.req_monthly) }}</td>
+                            <td class="py-3 px-2 text-text-secondary mx-mono text-xs">{{ g.forecast_label }}</td>
+                            <td class="py-3 pl-2">
+                                <span class="text-xs px-2.5 py-0.5 rounded-full {% if g.status == 'On Track' %}bg-income/15 text-income{% elif g.status == 'Completed' %}bg-accent/20 text-indigo-300{% else %}bg-expense/15 text-expense{% endif %}">
+                                    {{ g.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        <tr id="goalAnaEmptyRow" class="hidden"><td colspan="6" class="py-8 text-center text-text-secondary">No goals in this view.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card p-6">
+                <h3 class="text-lg font-medium text-white mb-4">Goal Completion Projection</h3>
+                <div id="goalChart" class="mx-chart" style="width: 100%; height: 290px;"></div>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const periodSelect = document.getElementById('periodSelect');
+    const yearSelect = document.getElementById('yearSelect');
+    const monthSelect = document.getElementById('monthSelect');
+    const quarterSelect = document.getElementById('quarterSelect');
+    const startDate = document.getElementById('startDate');
+    const endDate = document.getElementById('endDate');
+
+    periodSelect.addEventListener('change', () => {
+        const p = periodSelect.value;
+        yearSelect.classList.toggle('hidden', p === 'custom');
+        monthSelect.classList.toggle('hidden', p !== 'month');
+        quarterSelect.classList.toggle('hidden', p !== 'quarter');
+        startDate.classList.toggle('hidden', p !== 'custom');
+        endDate.classList.toggle('hidden', p !== 'custom');
+    });
+
+    const axisStyle = MetronixCharts.axisStyle;
+    const mLabels = {{ m_labels|tojson }};
+    const incomeSeries = {{ income_series|tojson }};
+    const expenseSeries = {{ expense_series|tojson }};
+    const netSeries = {{ net_series|tojson }};
+
+    // 1. Cashflow
+    MetronixCharts.init('cashflowChart', {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 60, right: 20, top: 20, bottom: 30 },
+        xAxis: { type: 'category', data: mLabels, ...axisStyle },
+        yAxis: { type: 'value', ...axisStyle },
+        series: [{
+            name: 'Net Cash Flow', type: 'line', smooth: true, symbolSize: 7, data: netSeries,
+            lineStyle: { width: 2.5, color: '#7579F5' },
+            itemStyle: { color: '#22D3EE' },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(87,90,208,0.35)' }, { offset: 1, color: 'rgba(87,90,208,0.02)' }]) }
+        }]
+    });
+
+    // 2. Income
+    MetronixCharts.init('incomeTrendChart', {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 60, right: 20, top: 20, bottom: 30 },
+        xAxis: { type: 'category', data: mLabels, ...axisStyle },
+        yAxis: { type: 'value', ...axisStyle },
+        series: [{
+            name: 'Income', type: 'line', smooth: true, symbolSize: 6, data: incomeSeries,
+            lineStyle: { width: 2.5, color: '#00C896' }, itemStyle: { color: '#00C896' },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(0,200,150,0.28)' }, { offset: 1, color: 'rgba(0,200,150,0.01)' }]) }
+        }]
+    });
+    MetronixCharts.init('incomeSourceChart', {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 105, right: 24, top: 15, bottom: 30 },
+        xAxis: { type: 'value', ...axisStyle },
+        yAxis: { type: 'category', data: {{ income_source_names|tojson }}, ...axisStyle },
+        series: [{ type: 'bar', barMaxWidth: 26, data: {{ income_source_vals|tojson }}, itemStyle: { color: '#00C896', borderRadius: [0, 6, 6, 0] } }]
+    });
+
+    // 3. Expense + Anomaly markers
+    const anomalyPoints = {{ anomalies|tojson }}.map(a => ({ name: 'Anomaly', coord: [a.index, a.value], value: a.value }));
+    MetronixCharts.init('expenseTrendChart', {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 60, right: 20, top: 30, bottom: 30 },
+        xAxis: { type: 'category', data: mLabels, ...axisStyle },
+        yAxis: { type: 'value', ...axisStyle },
+        series: [{
+            name: 'Expense', type: 'line', smooth: true, symbolSize: 6, data: expenseSeries,
+            lineStyle: { width: 2.5, color: '#FF5757' }, itemStyle: { color: '#FF5757' },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(255,87,87,0.25)' }, { offset: 1, color: 'rgba(255,87,87,0.01)' }]) },
+            markPoint: { data: anomalyPoints, itemStyle: { color: '#F59E0B' } }
+        }]
+    });
+    MetronixCharts.init('expenseCatChart', {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 105, right: 24, top: 15, bottom: 30 },
+        xAxis: { type: 'value', ...axisStyle },
+        yAxis: { type: 'category', data: {{ expense_cat_names|tojson }}, ...axisStyle },
+        series: [{ type: 'bar', barMaxWidth: 24, data: {{ expense_cat_vals|tojson }}, itemStyle: { color: '#FF5757', borderRadius: [0, 6, 6, 0] } }]
+    });
+    MetronixCharts.init('fixedVarChart', {
+        tooltip: { trigger: 'axis' },
+        legend: { textStyle: { color: '#94A3B8' } },
+        grid: { left: 60, right: 20, top: 35, bottom: 30 },
+        xAxis: { type: 'category', data: ['Expense Mix'], ...axisStyle },
+        yAxis: { type: 'value', ...axisStyle },
+        series: [
+            { name: 'Fixed', type: 'bar', barMaxWidth: 72, stack: 'mix', data: [{{ fixed_expense }}], itemStyle: { color: '#575AD0' } },
+            { name: 'Variable', type: 'bar', barMaxWidth: 72, stack: 'mix', data: [{{ variable_expense }}], itemStyle: { color: '#FF5757', borderRadius: [6, 6, 0, 0] } }
+        ]
+    });
+
+    // 4. Category mini sparklines
+    const catData = {{ category_analytics|tojson }};
+    catData.forEach((c, idx) => {
+        MetronixCharts.init(`catMini-${idx}`, {
+            grid: { left: 4, right: 4, top: 8, bottom: 8 },
+            xAxis: { type: 'category', show: false, data: mLabels },
+            yAxis: { type: 'value', show: false },
+            tooltip: { trigger: 'axis' },
+            series: [{
+                type: 'line', smooth: true, showSymbol: false, data: c.series,
+                lineStyle: { width: 2, color: '#22D3EE' },
+                areaStyle: { color: 'rgba(34,211,238,0.12)' }
+            }]
+        });
+    });
+
+    // 5. Budget vs Actual
+    MetronixCharts.init('budgetVsActualChart', {
+        tooltip: { trigger: 'axis' },
+        legend: { textStyle: { color: '#94A3B8' } },
+        grid: { left: 60, right: 20, top: 35, bottom: 45 },
+        xAxis: { type: 'category', data: catData.map(c => c.name), axisLabel: { color: '#94A3B8', fontSize: 11, rotate: 18 }, axisLine: axisStyle.axisLine, axisTick: { show: false } },
+        yAxis: { type: 'value', ...axisStyle },
+        series: [
+            { name: 'Budget', type: 'bar', barMaxWidth: 22, data: catData.map(c => c.budget), itemStyle: { color: '#575AD0', borderRadius: [4, 4, 0, 0] } },
+            { name: 'Actual', type: 'bar', barMaxWidth: 22, data: catData.map(c => c.actual), itemStyle: { color: '#FF5757', borderRadius: [4, 4, 0, 0] } }
+        ]
+    });
+
+    // 6. Net Worth + Asset Breakdown
+    MetronixCharts.init('netWorthChart', {
+        tooltip: { trigger: 'axis' },
+        legend: { textStyle: { color: '#94A3B8' } },
+        grid: { left: 72, right: 20, top: 35, bottom: 30 },
+        xAxis: { type: 'category', data: {{ nw_labels|tojson }}, ...axisStyle },
+        yAxis: { type: 'value', ...axisStyle },
+        series: [
+            { name: 'Net Worth', type: 'line', smooth: true, symbolSize: 6, data: {{ nw_values|tojson }}, lineStyle: { width: 2.5, color: '#00C896' }, itemStyle: { color: '#00C896' } },
+            { name: 'Monthly Change', type: 'bar', barMaxWidth: 22, data: {{ nw_changes|tojson }}, itemStyle: { color: 'rgba(87,90,208,0.55)', borderRadius: [4, 4, 0, 0] } }
+        ]
+    });
+    MetronixCharts.init('assetBreakdownChart', {
+        tooltip: { trigger: 'item', formatter: '{b}: RM {c} ({d}%)' },
+        legend: { bottom: 0, textStyle: { color: '#94A3B8', fontSize: 11 } },
+        series: [{
+            type: 'pie', radius: ['46%', '72%'], center: ['50%', '43%'],
+            itemStyle: { borderRadius: 6, borderColor: '#0e0c26', borderWidth: 2 },
+            label: { show: false },
+            data: {{ asset_class_breakdown|tojson }}
+        }]
+    });
+
+    // 7. Goals (with In Progress / Completed filter)
+    const goalsData = {{ goal_analytics|tojson }};
+    const goalChart = MetronixCharts.init('goalChart', {
+        tooltip: { trigger: 'axis' },
+        grid: { left: 110, right: 24, top: 15, bottom: 30 },
+        xAxis: { type: 'value', max: 100, ...axisStyle },
+        yAxis: { type: 'category', data: [], ...axisStyle },
+        series: [{ name: 'Progress %', type: 'bar', barMaxWidth: 22, data: [], itemStyle: { color: '#575AD0', borderRadius: [0, 6, 6, 0] } }]
+    });
+
+    function applyGoalAnalyticsFilter(mode) {
+        const rows = document.querySelectorAll('.goal-ana-row');
+        let visibleCount = 0;
+        rows.forEach(r => {
+            const match = r.dataset.goalStatus === mode;
+            r.classList.toggle('hidden', !match);
+            if (match) visibleCount++;
+        });
+        const emptyRow = document.getElementById('goalAnaEmptyRow');
+        if (emptyRow) emptyRow.classList.toggle('hidden', visibleCount > 0);
+
+        const filtered = goalsData.filter(g => (g.status === 'Completed' ? 'completed' : 'in_progress') === mode);
+        if (goalChart) {
+            goalChart.setOption({
+                yAxis: { data: filtered.map(g => g.name) },
+                series: [{ data: filtered.map(g => g.progress_pct) }]
+            });
+        }
+    }
+
+    document.querySelectorAll('.goal-ana-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.goal-ana-filter-btn').forEach(b => {
+                b.classList.remove('bg-accent', 'text-white', 'font-medium');
+                b.classList.add('text-text-secondary');
+            });
+            btn.classList.add('bg-accent', 'text-white', 'font-medium');
+            btn.classList.remove('text-text-secondary');
+            applyGoalAnalyticsFilter(btn.dataset.filter);
+        });
+    });
+
+    applyGoalAnalyticsFilter('in_progress');
+</script>
+{% endblock %}
