@@ -1,6 +1,7 @@
 import os
-from flask import Flask, redirect, url_for, session
+from flask import Flask, redirect, url_for, session, jsonify
 from flask_apscheduler import APScheduler
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from routes.dashboard import dashboard_bp
 from routes.transaction import transaction_bp
@@ -20,6 +21,9 @@ from jobs.monthly_snapshot_job import run_monthly_snapshot
 class Config:
     # shortcut: falls back to a random per-process key; set SECRET_KEY in env for multi-worker or persistent sessions
     SECRET_KEY = os.environ.get('SECRET_KEY') or os.urandom(32)
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = os.environ.get('VERCEL') == '1' or os.environ.get('FLASK_ENV') == 'production'
 
 
 scheduler = APScheduler()
@@ -28,6 +32,7 @@ scheduler = APScheduler()
 def create_app(start_scheduler=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     # Register Blueprints
     app.register_blueprint(auth_bp)
@@ -43,14 +48,18 @@ def create_app(start_scheduler=None):
     app.register_blueprint(settings_bp)
 
     if start_scheduler is None:
-        start_scheduler = os.environ.get('ENABLE_SCHEDULER', '1') != '0'
+        is_vercel = os.environ.get('VERCEL') == '1'
+        start_scheduler = (not is_vercel) and (os.environ.get('ENABLE_SCHEDULER', '1') != '0')
 
     is_reloader_parent = os.environ.get('FLASK_DEBUG') == '1' and os.environ.get('WERKZEUG_RUN_MAIN') != 'true'
     if start_scheduler and not is_reloader_parent:
         if not scheduler.running:
             scheduler.init_app(app)
             scheduler.start()
-        run_monthly_snapshot()
+        try:
+            run_monthly_snapshot()
+        except Exception:
+            pass
         scheduler.add_job(
             id='monthly_balance_snapshot',
             func=run_monthly_snapshot,
@@ -59,6 +68,10 @@ def create_app(start_scheduler=None):
             minute=0,
             replace_existing=True,
         )
+
+    @app.route('/healthz')
+    def healthz():
+        return jsonify({'status': 'ok'}), 200
 
     @app.route('/')
     def home():
