@@ -1,5 +1,5 @@
 import os
-from flask import Flask, redirect, url_for, session, jsonify
+from flask import Flask, redirect, url_for, session, jsonify, request
 from flask_apscheduler import APScheduler
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -71,6 +71,14 @@ def create_app(start_scheduler=None):
 
     @app.route('/healthz')
     def healthz():
+        return jsonify({'status': 'ok'}), 200
+
+    @app.route('/api/cron/monthly-snapshot')
+    def cron_monthly_snapshot():
+        cron_secret = os.environ.get('CRON_SECRET')
+        if cron_secret and request.headers.get('Authorization') != f'Bearer {cron_secret}':
+            return jsonify({'error': 'unauthorized'}), 401
+        run_monthly_snapshot()
         return jsonify({'status': 'ok'}), 200
 
     @app.route('/')
