@@ -388,6 +388,22 @@ class MetronixTests(unittest.TestCase):
         self.assertEqual(len(cur.executed), 1)
         self.assertIn('AND user_id = %s', cur.executed[0][0])
 
+    def test_generate_goal_recommendations_uses_financial_status(self):
+        from routes.goals import generate_goal_recommendations
+        accounts = [
+            {'id': 1, 'name': 'Maybank', 'type': 'savings', 'balance': 1000},
+            {'id': 2, 'name': 'Card', 'type': 'credit', 'balance': -1500},
+            {'id': 3, 'name': 'Portfolio', 'type': 'investment', 'balance': 5000},
+        ]
+        recs = generate_goal_recommendations(accounts, avg_monthly_income=3000, avg_monthly_expense=2000, existing_goals=[], today=date(2026, 12, 13))
+        self.assertEqual(len(recs), 3)
+        self.assertEqual(recs[0]['goal_type'], 'savings')     # Emergency Fund (runway 0.5 mo < 3 mo)
+        self.assertEqual(recs[1]['goal_type'], 'debt')        # Pay Off Card (-1500)
+        self.assertEqual(recs[2]['goal_type'], 'investment')  # Portfolio milestone
+        self.assertEqual(recs[0]['linked_account_id'], 1)
+        self.assertEqual(recs[1]['linked_account_id'], 2)
+        self.assertEqual(recs[2]['linked_account_id'], 3)
+
     # --- Snapshot Service ---
     def test_create_monthly_snapshot_locks_and_inserts_once(self):
         cur = FakeCursor(

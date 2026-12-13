@@ -270,12 +270,45 @@
                 </div>
 
                 <!-- Body -->
-                <form class="p-6 space-y-4" method="POST" action="{{ url_for('goals.add_goal') }}">
+                <form id="addGoalForm" class="p-6 space-y-4" method="POST" action="{{ url_for('goals.add_goal') }}">
+
+                    {% if goal_recommendations %}
+                    <div class="pb-3 border-b border-gray-800">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium uppercase tracking-wider text-indigo-300">
+                                <i class="fas fa-lightbulb mr-1"></i> Recommended Based on Your Finances
+                            </span>
+                            <span class="text-[11px] text-text-secondary">Click to auto-fill</span>
+                        </div>
+                        <div class="space-y-2">
+                            {% for rec in goal_recommendations %}
+                            <button
+                                type="button"
+                                class="goal-rec-btn w-full text-left p-3 rounded-lg border border-white/10 bg-white/[0.03] hover:border-accent/60 hover:bg-accent/10 transition-colors"
+                                data-name="{{ rec.name }}"
+                                data-type="{{ rec.goal_type }}"
+                                data-target="{{ rec.target_amount }}"
+                                data-date="{{ rec.target_date }}"
+                                data-account="{{ rec.linked_account_id }}"
+                            >
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-medium text-white">{{ rec.name }}</span>
+                                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-accent/20 text-indigo-300 shrink-0">{{ rec.badge }}</span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs text-text-secondary mt-1">
+                                    <span>{{ rec.reason }}</span>
+                                    <span class="text-white font-mono ml-2 shrink-0">RM {{ "{:,.0f}".format(rec.target_amount) }}</span>
+                                </div>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
 
                     <!-- Goal Name -->
                     <div>
                         <label class="block text-sm text-text-secondary mb-1">Goal Name</label>
-                        <input type="text" name="name" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required autocomplete="off">
+                        <input type="text" id="addGoalName" name="name" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required autocomplete="off">
                     </div>
 
                     <!-- Goal Type -->
@@ -325,13 +358,13 @@
                     <!-- Target Amount -->
                     <div>
                         <label class="block text-sm text-text-secondary mb-1">Target Amount</label>
-                        <input type="number" name="target_amount" step="0.01" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required>
+                        <input type="number" id="addTargetAmount" name="target_amount" step="0.01" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required>
                     </div>
 
                     <!-- Target Date -->
                     <div>
                         <label class="block text-sm text-text-secondary mb-1">Target Date</label>
-                        <input type="date" name="target_date" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required>
+                        <input type="date" id="addTargetDate" name="target_date" class="w-full bg-card-bg border border-gray-700 rounded-lg px-3 py-2 text-white" required>
                     </div>
 
                     <!-- Footer -->
@@ -568,6 +601,27 @@
                 deleteModal.classList.remove('hidden');
                 deleteModal.classList.add('flex');
                 setTimeout(() => deleteContent.classList.remove('scale-95', 'opacity-0'), 20);
+            });
+        });
+
+        // Auto-fill Add Goal form from a recommendation card
+        const addGoalForm = document.getElementById('addGoalForm');
+        document.querySelectorAll('.goal-rec-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.goal-rec-btn').forEach(b => b.classList.remove('border-accent', 'bg-accent/15'));
+                btn.classList.add('border-accent', 'bg-accent/15');
+
+                document.getElementById('addGoalName').value = btn.dataset.name;
+                const typeSel = document.getElementById('goalType');
+                typeSel.value = btn.dataset.type;
+                typeSel.dispatchEvent(new Event('change'));
+
+                const acctSel = addGoalForm.querySelector('select[name="linked_account_id"]');
+                if (acctSel && btn.dataset.account) {
+                    acctSel.value = btn.dataset.account;
+                }
+                document.getElementById('addTargetAmount').value = btn.dataset.target;
+                document.getElementById('addTargetDate').value = btn.dataset.date;
             });
         });
     </script>

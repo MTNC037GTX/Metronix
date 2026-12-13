@@ -1,7 +1,8 @@
-from datetime import date
+import math
+from datetime import date, timedelta
 from flask import Blueprint, flash, render_template, session, redirect, url_for, request
 from db import db_connection
-from services.balance_snapshot_service import ASSET_TYPES, LIABILITY_TYPES
+from services.balance_snapshot_service import ASSET_TYPES, LIABILITY_TYPES, LIQUID_ASSETS
 
 goals_bp = Blueprint('goals', __name__, url_prefix='/goals')
 
@@ -74,6 +75,137 @@ def calculate_regular_goal_progress(g):
     return current, target, progress_ratio, delta_label
 
 
+def _round_up(val, step=500):
+    if val <= 0:
+        return float(step)
+    return float(math.ceil(val / step) * step)
+
+
+def _target_date_for_gap(gap, monthly_savings, today, min_months=6, max_months=24, default_months=12):
+    if monthly_savings > 0 and gap > 0:
+        months = math.ceil(gap / monthly_savings)
+        months = max(min_months, min(max_months, months))
+    else:
+        months = default_months
+    return (today + timedelta(days=30 * months)).strftime('%Y-%m-%d'), months
+
+
+def generate_goal_recommendations(accounts, avg_monthly_income, avg_monthly_expense, existing_goals, today):
+    """Build up to 3 tailored goal recommendations from the user's live balances & 3-month cashflow."""
+    asset_set = set(ASSET_TYPES)
+    liability_set = set(LIABILITY_TYPES)
+    liquid_cash_types = {'cash', 'savings', 'ewallet'}
+
+    liquid_cash = sum(float(a['balance'] or 0) for a in accounts if (a.get('type') or '').lower() in liquid_cash_types)
+    inv_accts = [a for a in accounts if (a.get('type') or '').lower() == 'investment']
+    investment_total = sum(float(a['balance'] or 0) for a in inv_accts)
+    debt_accts = [a for a in accounts if (a.get('type') or '').lower() in liability_set and float(a['balance'] or 0) < 0]
+    total_assets = sum(float(a['balance'] or 0) for a in accounts if (a.get('type') or '').lower() in asset_set)
+    total_liabilities = sum(float(a['balance'] or 0) for a in accounts if (a.get('type') or '').lower() in liability_set)
+    net_worth = total_assets + total_liabilities
+
+    savings_accts = [a for a in accounts if (a.get('type') or '').lower() in ('savings', 'cash')]
+    primary_savings = max(savings_accts, key=lambda a: float(a['balance'] or 0)) if savings_accts else None
+    portfolio_acct = inv_accts[0] if inv_accts else None
+
+    monthly_savings = max(0.0, avg_monthly_income - avg_monthly_expense)
+    active_types = {g['goal_type'] for g in existing_goals if g.get('status') != 'completed'}
+    recs = []
+
+    # 1. Emergency Fund (if liquid cash < 6 months of expenses, or starter fund when expenses exist)
+    if avg_monthly_expense > 0:
+        runway = liquid_cash / avg_monthly_expense
+        if runway < 6:
+            target_months = 3 if runway < 3 else 6
+            target_amt = max(_round_up(avg_monthly_expense * target_months, 500), _round_up(liquid_cash + 500, 500))
+            t_date, est_mo = _target_date_for_gap(target_amt - liquid_cash, monthly_savings, today)
+            recs.append({
+                'name': f'{target_months}-Month Emergency Fund',
+                'goal_type': 'savings',
+                'goal_type_label': GOAL_TYPE_LABELS['savings'],
+                'target_amount': int(target_amt),
+                'target_date': t_date,
+                'linked_account_id': primary_savings['id'] if primary_savings else '',
+                'badge': 'High Priority' if runway < 3 else 'Safety Net',
+                'reason': f'Liquid cash covers {runway:.1f} mo of RM {avg_monthly_expense:,.0f}/mo avg expenses (~{est_mo} mo plan).',
+            })
+
+    # 2. Debt Payoff (if any active liability has a negative balance)
+    if debt_accts:
+        top_debt = max(debt_accts, key=lambda a: abs(float(a['balance'] or 0)))
+        debt_amt = round(abs(float(top_debt['balance'])), 2)
+        t_date, est_mo = _target_date_for_gap(debt_amt, monthly_savings, today)
+        recs.append({
+            'name': f"Pay Off {top_debt['name']}",
+            'goal_type': 'debt',
+            'goal_type_label': GOAL_TYPE_LABELS['debt'],
+            'target_amount': debt_amt,
+            'target_date': t_date,
+            'linked_account_id': top_debt['id'],
+            'badge': 'Debt Free',
+            'reason': f"Clear RM {debt_amt:,.2f} balance on {top_debt['name']} (~{est_mo} mo plan).",
+        })
+
+    # 3. Investment Growth Milestone
+    if 'investment' not in active_types:
+        if investment_total <= 0:
+            inv_target = _round_up(max(3000.0, monthly_savings * 6), 1000)
+            inv_reason = 'Start building long-term compounding wealth in your Portfolio.'
+        else:
+            step = 1000 if investment_total < 20000 else 5000
+            inv_target = _round_up(investment_total * 1.25, step)
+            inv_reason = f'Grow your RM {investment_total:,.0f} Portfolio by +25% to the next milestone.'
+        t_date, _ = _target_date_for_gap(inv_target - investment_total, monthly_savings, today)
+        recs.append({
+            'name': f'Portfolio RM {int(inv_target):,} Milestone',
+            'goal_type': 'investment',
+            'goal_type_label': GOAL_TYPE_LABELS['investment'],
+            'target_amount': int(inv_target),
+            'target_date': t_date,
+            'linked_account_id': portfolio_acct['id'] if portfolio_acct else '',
+            'badge': 'Wealth Growth',
+            'reason': inv_reason,
+        })
+
+    # 4. Net Worth Milestone
+    if 'net_worth' not in active_types:
+        if net_worth <= 0:
+            nw_target = 10000.0
+            nw_reason = 'Build your first RM 10,000 positive net worth milestone.'
+        else:
+            step = 5000 if net_worth < 50000 else 10000
+            nw_target = _round_up(net_worth * 1.3, step)
+            nw_reason = f'Step up from your current RM {net_worth:,.0f} net worth.'
+        t_date, _ = _target_date_for_gap(nw_target - net_worth, monthly_savings, today, default_months=18)
+        recs.append({
+            'name': f'Net Worth RM {int(nw_target):,}',
+            'goal_type': 'net_worth',
+            'goal_type_label': GOAL_TYPE_LABELS['net_worth'],
+            'target_amount': int(nw_target),
+            'target_date': t_date,
+            'linked_account_id': '',
+            'badge': 'Milestone',
+            'reason': nw_reason,
+        })
+
+    # 5. Fallback Income Target if fewer than 3 recommendations
+    if len(recs) < 3:
+        inc_target = _round_up(max(3000.0, avg_monthly_income * 1.15), 500)
+        t_date, _ = _target_date_for_gap(0, 0, today, default_months=12)
+        recs.append({
+            'name': f'Monthly Income RM {int(inc_target):,}',
+            'goal_type': 'income',
+            'goal_type_label': GOAL_TYPE_LABELS['income'],
+            'target_amount': int(inc_target),
+            'target_date': t_date,
+            'linked_account_id': '',
+            'badge': 'Income Boost',
+            'reason': f'Aim +15% above your recent RM {avg_monthly_income:,.0f}/mo average income.',
+        })
+
+    return recs[:3]
+
+
 @goals_bp.route('/', methods=['GET'])
 def goals_page():
     if 'user_id' not in session:
@@ -114,6 +246,20 @@ def goals_page():
                 ORDER BY name
             """, (user_id,))
             accounts = cur.fetchall()
+
+            # Last 90 days income & expense to tailor goal recommendations
+            ninety_days_ago = today - timedelta(days=90)
+            cur.execute("""
+                SELECT
+                    COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS total_income,
+                    COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS total_expense
+                FROM transactions
+                WHERE user_id = %s
+                  AND date >= %s
+            """, (user_id, ninety_days_ago))
+            cf_row = cur.fetchone() or {}
+            avg_monthly_income = float(cf_row.get('total_income') or 0) / 3.0
+            avg_monthly_expense = float(cf_row.get('total_expense') or 0) / 3.0
 
     goals = []
     total_goals = 0
@@ -182,10 +328,15 @@ def goals_page():
             'delta_label': delta_label
         })
 
+    goal_recommendations = generate_goal_recommendations(
+        accounts, avg_monthly_income, avg_monthly_expense, goals, today
+    )
+
     return render_template(
         'goals.html',
         goals=goals,
         accounts=accounts,
+        goal_recommendations=goal_recommendations,
         total_goals=total_goals,
         on_track_count=on_track_count,
         at_risk_count=at_risk_count,
