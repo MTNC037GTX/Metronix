@@ -6,7 +6,6 @@ from services.balance_snapshot_service import (
     ASSET_TYPES,
     LIABILITY_CATEGORIES,
     LIABILITY_TYPES,
-    get_unlinked_investment_total,
 )
 
 balance_bp = Blueprint('balance', __name__, url_prefix='/balance')
@@ -32,7 +31,14 @@ def balance_page():
                 ORDER BY name
             """, (user_id,))
             accounts = cur.fetchall()
-            unlinked_investments = get_unlinked_investment_total(cur, user_id)
+
+            cur.execute("""
+                SELECT name, current_value
+                FROM investments
+                WHERE user_id = %s AND quantity > 0
+                ORDER BY current_value DESC, name
+            """, (user_id,))
+            open_investments = cur.fetchall()
 
             cur.execute("""
                 SELECT
@@ -60,13 +66,17 @@ def balance_page():
     total_liabilities = 0.0
 
     for cat, types in ASSET_CATEGORIES.items():
-        cat_accounts = [
-            {'name': acc['name'], 'amount': acc['balance']}
-            for acc in accounts
-            if (acc['type'] or '').lower() in types
-        ]
-        if cat == 'Investments' and unlinked_investments > 0:
-            cat_accounts.append({'name': 'Direct Investment Holdings', 'amount': unlinked_investments})
+        if cat == 'Investments' and open_investments:
+            cat_accounts = [
+                {'name': inv['name'], 'amount': inv['current_value']}
+                for inv in open_investments
+            ]
+        else:
+            cat_accounts = [
+                {'name': acc['name'], 'amount': acc['balance']}
+                for acc in accounts
+                if (acc['type'] or '').lower() in types
+            ]
         if cat_accounts:
             assets.append({'category': cat, 'accounts': cat_accounts})
             total_assets += sum(float(acc['amount'] or 0) for acc in cat_accounts)
@@ -123,6 +133,8 @@ def balance_page():
         amount = float(acc['balance'] or 0)
         acc_type = (acc['type'] or '').lower()
 
+        if acc_type == 'investment' and open_investments:
+            continue
         if acc_type in asset_types_set:
             if amount > 0:
                 asset_pie_data.append({'name': acc['name'], 'value': amount})
@@ -130,8 +142,10 @@ def balance_page():
             if amount != 0:
                 liability_pie_data.append({'name': acc['name'], 'value': abs(amount)})
 
-    if unlinked_investments > 0:
-        asset_pie_data.append({'name': 'Direct Investment Holdings', 'value': unlinked_investments})
+    for inv in open_investments:
+        val = float(inv['current_value'] or 0)
+        if val > 0:
+            asset_pie_data.append({'name': inv['name'], 'value': val})
 
     return render_template(
         'balance.html',

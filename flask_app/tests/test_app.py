@@ -218,12 +218,12 @@ class MetronixTests(unittest.TestCase):
     def test_balance_page_past_year_keeps_live_summary_totals(self):
         self._login_session(user_id=1)
         cur = FakeCursor(
-            fetchone_results=[{'total': 0}],  # get_unlinked_investment_total
             fetchall_results=[
                 [
                     {'name': 'Cash', 'type': 'cash', 'balance': 1000.0, 'updated_at': None},
                     {'name': 'Loan', 'type': 'credit', 'balance': -200.0, 'updated_at': None},
                 ],
+                [],  # no open investments
                 [],  # no snapshots for 2025
                 [{'year': 2026}],
             ],
