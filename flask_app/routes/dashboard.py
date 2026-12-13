@@ -122,11 +122,30 @@ def dashboard():
                 'type': r['type']
             } for r in cur.fetchall()]
 
-            # Budgets
-            cur.execute("SELECT COALESCE(SUM(amount), 0) AS total_budget FROM budgets WHERE user_id=%s;", (user_id,))
+            # Budgets (only active budgets for current month when year/month/is_active columns exist)
+            cur.execute("""
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'budgets'
+            """)
+            budget_cols = {r['column_name'] for r in cur.fetchall()}
+            has_b_period = 'year' in budget_cols and 'month' in budget_cols
+            has_b_active = 'is_active' in budget_cols
+
+            b_where = ["b.user_id = %s"]
+            b_params = [user_id]
+            if has_b_period:
+                today_dt = datetime.now()
+                b_where.append("b.year = %s AND b.month = %s")
+                b_params.extend([today_dt.year, today_dt.month])
+            if has_b_active:
+                b_where.append("COALESCE(b.is_active, TRUE) = TRUE")
+            b_where_sql = " AND ".join(b_where)
+
+            cur.execute(f"SELECT COALESCE(SUM(b.amount), 0) AS total_budget FROM budgets b WHERE {b_where_sql};", tuple(b_params))
             total_budget = float(cur.fetchone()['total_budget'] or 0)
 
-            cur.execute("""
+            cur.execute(f"""
                 SELECT c.name AS name, b.amount AS budget,
                        COALESCE(SUM(t.amount), 0) AS spent
                 FROM budgets b
@@ -136,10 +155,10 @@ def dashboard():
                    AND t.user_id=b.user_id
                    AND t.type='expense'
                    AND date_trunc('month', t.date)=date_trunc('month', CURRENT_DATE)
-                WHERE b.user_id=%s
+                WHERE {b_where_sql}
                 GROUP BY c.name, b.amount
                 ORDER BY c.name;
-            """, (user_id,))
+            """, tuple(b_params))
             budget_categories = []
             for r in cur.fetchall():
                 budget = float(r['budget'])
@@ -202,7 +221,8 @@ def dashboard():
     income_change = round((income - last_income) / last_income * 100, 1) if last_income != 0 else 0
     expense_change = round((expense - last_expense) / last_expense * 100, 1) if last_expense != 0 else 0
 
-    budget_summary = {'total_budget': total_budget, 'total_spent': expense}
+    active_budget_spent = sum(c['spent'] for c in budget_categories) if budget_categories else 0.0
+    budget_summary = {'total_budget': total_budget, 'total_spent': active_budget_spent}
 
     return render_template(
         'dashboard.html',

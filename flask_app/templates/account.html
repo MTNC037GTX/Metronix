@@ -194,7 +194,7 @@
                                         <div class="flex justify-between items-center p-3 bg-gray-800 rounded-lg border border-gray-700 shadow-md">
                                             <div>
                                                 <p class="text-white font-medium">{{ txn.description }}</p>
-                                                <p class="text-gray-400 text-sm">{{ txn.created_at }}</p>
+                                                <p class="text-gray-400 text-sm">{{ txn.date }}</p>
                                             </div>
 
                                             {% if txn.direction == 'in' or txn.type == 'income' %}

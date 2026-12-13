@@ -166,7 +166,7 @@
                         <div class="col-span-2 text-right">Budgeted</div>
                         <div class="col-span-2 text-right">Spent</div>
                         <div class="col-span-2 text-right">Remaining</div>
-                        <div class="col-span-1 text-right">Action</div> <!-- Reduced width -->
+                        <div class="col-span-2 text-right">Action</div>
                     </div>
 
                     <!-- Items -->
@@ -186,7 +186,7 @@
                             {% set remaining_class = 'text-expense font-medium' %}
                         {% endif %}
 
-                        <div class="p-4 md:p-6 hover:bg-card-bg/10 transition-colors duration-200">
+                        <div class="p-4 md:p-6 hover:bg-card-bg/10 transition-colors duration-200 {% if not cat.is_active %}opacity-50{% endif %}">
                             <div class="md:grid md:grid-cols-12 md:gap-4 items-center">
                                 
                                 <!-- Category Info -->
@@ -238,8 +238,21 @@
                                 </div>
 
                                 <!-- Action -->
-                                <div class="md:col-span-1 flex justify-end">
+                                <div class="md:col-span-2 flex items-center justify-end gap-3">
                                     {% if not is_past_month %}
+                                    {% if has_is_active %}
+                                    <form method="POST" action="{{ url_for('budget.toggle_active', category_id=cat.category_id) }}" class="inline">
+                                        <input type="hidden" name="year" value="{{ selected_year }}">
+                                        <input type="hidden" name="month" value="{{ selected_month }}">
+                                        <button
+                                            type="submit"
+                                            title="{{ 'Turn off budget' if cat.is_active else 'Turn on budget' }}"
+                                            class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors {{ 'bg-income' if cat.is_active else 'bg-white/15' }}"
+                                        >
+                                            <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform {{ 'translate-x-6' if cat.is_active else 'translate-x-1' }}"></span>
+                                        </button>
+                                    </form>
+                                    {% endif %}
                                     <button class="edit-budget-btn text-text-secondary hover:text-white" data-category-id="{{ cat.category_id }}" data-current-amount="{{ cat.budgeted }}">
                                         <i class="fas fa-edit"></i>
                                     </button>

@@ -87,14 +87,14 @@ def account_dashboard():
                 WITH acct_txns AS (
                     SELECT
                         account_id AS acct_id,
-                        id, description, amount, type, account_id, transfer_account_id, created_at,
+                        id, description, amount, type, account_id, transfer_account_id, date,
                         CASE WHEN type = 'transfer' THEN 'out' ELSE type END AS direction
                     FROM transactions
                     WHERE user_id = %s
                     UNION ALL
                     SELECT
                         transfer_account_id AS acct_id,
-                        id, description, amount, type, account_id, transfer_account_id, created_at,
+                        id, description, amount, type, account_id, transfer_account_id, date,
                         'in' AS direction
                     FROM transactions
                     WHERE user_id = %s
@@ -103,18 +103,18 @@ def account_dashboard():
                       AND transfer_account_id <> account_id
                 ),
                 ranked AS (
-                    SELECT *, ROW_NUMBER() OVER (PARTITION BY acct_id ORDER BY created_at DESC, id DESC) AS rn
+                    SELECT *, ROW_NUMBER() OVER (PARTITION BY acct_id ORDER BY date DESC, id DESC) AS rn
                     FROM acct_txns
                 )
-                SELECT acct_id, id, description, amount, type, account_id, transfer_account_id, created_at, direction
+                SELECT acct_id, id, description, amount, type, account_id, transfer_account_id, date, direction
                 FROM ranked
                 WHERE rn <= 5
-                ORDER BY acct_id, created_at DESC, id DESC
+                ORDER BY acct_id, date DESC, id DESC
             """, (user_id, user_id))
 
             txns_by_acct = defaultdict(list)
             for txn in cur.fetchall():
-                txn['created_at'] = txn['created_at'].strftime('%Y-%m-%d %H:%M')
+                txn['date'] = txn['date'].strftime('%Y-%m-%d') if txn['date'] else ''
                 txns_by_acct[txn['acct_id']].append(txn)
 
             # Reconstruct end-of-last-month liquid asset balance to match total_active_balance

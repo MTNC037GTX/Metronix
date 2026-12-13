@@ -244,6 +244,7 @@ class MetronixTests(unittest.TestCase):
                 [{'year': 2026}],  # years
                 [],                # monthly income/expense
                 [],                # recent txns
+                [],                # budget schema cols
                 [],                # budget categories
                 [{'id': 2, 'name': 'Savings', 'type': 'savings', 'balance': 2500}, {'id': 3, 'name': 'Done', 'type': 'savings', 'balance': 1000}],  # accounts for goals
                 [
@@ -277,11 +278,12 @@ class MetronixTests(unittest.TestCase):
             fetchone_results=[
                 None,          # _has_column(budgets, year) -> False (fallback path)
                 None,          # _has_column(categories, is_fixed) -> False
+                None,          # _has_column(budgets, is_active) -> False
                 {'total': 500},  # total_budgeted
                 {'total': 150},  # total_spent (selected month)
                 {'total': 100},  # prev_spent (last month -> +50.0%)
             ],
-            fetchall_results=[[{'category_id': 3, 'category_name': 'Food', 'is_fixed': False, 'budgeted': 500, 'spent': 150}]],
+            fetchall_results=[[{'category_id': 3, 'category_name': 'Food', 'is_fixed': False, 'is_active': True, 'budgeted': 500, 'spent': 150}]],
         )
         patcher, _ = _patch_db('routes.budget.db_connection', cur)
         with patcher:

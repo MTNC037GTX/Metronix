@@ -46,56 +46,104 @@ def budget_page():
         with conn.cursor() as cur:
             has_period_cols = _has_column(cur, 'budgets', 'year') and _has_column(cur, 'budgets', 'month')
             has_is_fixed = _has_column(cur, 'categories', 'is_fixed')
+            has_is_active = _has_column(cur, 'budgets', 'is_active')
+            active_filter = "AND COALESCE(is_active, TRUE) = TRUE" if has_is_active else ""
+            active_select = "COALESCE(b.is_active, TRUE) AS is_active," if has_is_active else "TRUE AS is_active,"
 
             if has_period_cols:
                 # Seed current/future month budgets from previous month (or 0) if missing
                 if not is_past_month:
-                    cur.execute("""
-                        INSERT INTO budgets (user_id, category_id, account_id, year, month, amount, created_at)
-                        SELECT
-                            %s,
-                            c.id,
-                            NULL,
-                            %s,
-                            %s,
-                            COALESCE((
-                                SELECT b_prev.amount
-                                FROM budgets b_prev
-                                WHERE b_prev.user_id = %s
-                                  AND b_prev.category_id = c.id
-                                  AND (b_prev.year, b_prev.month) < (%s, %s)
-                                ORDER BY b_prev.year DESC, b_prev.month DESC
-                                LIMIT 1
-                            ), 0),
-                            %s
-                        FROM categories c
-                        WHERE c.user_id = %s
-                          AND c.type = 'expense'
-                          AND NOT EXISTS (
-                              SELECT 1 FROM budgets b
-                              WHERE b.user_id = %s
-                                AND b.category_id = c.id
-                                AND b.year = %s
-                                AND b.month = %s
-                          )
-                    """, (
-                        user_id, selected_year, selected_month,
-                        user_id, selected_year, selected_month,
-                        now, user_id, user_id, selected_year, selected_month,
-                    ))
+                    if has_is_active:
+                        cur.execute("""
+                            INSERT INTO budgets (user_id, category_id, account_id, year, month, amount, is_active, created_at)
+                            SELECT
+                                %s,
+                                c.id,
+                                NULL,
+                                %s,
+                                %s,
+                                COALESCE((
+                                    SELECT b_prev.amount
+                                    FROM budgets b_prev
+                                    WHERE b_prev.user_id = %s
+                                      AND b_prev.category_id = c.id
+                                      AND (b_prev.year, b_prev.month) < (%s, %s)
+                                    ORDER BY b_prev.year DESC, b_prev.month DESC
+                                    LIMIT 1
+                                ), 0),
+                                COALESCE((
+                                    SELECT b_prev.is_active
+                                    FROM budgets b_prev
+                                    WHERE b_prev.user_id = %s
+                                      AND b_prev.category_id = c.id
+                                      AND (b_prev.year, b_prev.month) < (%s, %s)
+                                    ORDER BY b_prev.year DESC, b_prev.month DESC
+                                    LIMIT 1
+                                ), TRUE),
+                                %s
+                            FROM categories c
+                            WHERE c.user_id = %s
+                              AND c.type = 'expense'
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM budgets b
+                                  WHERE b.user_id = %s
+                                    AND b.category_id = c.id
+                                    AND b.year = %s
+                                    AND b.month = %s
+                              )
+                        """, (
+                            user_id, selected_year, selected_month,
+                            user_id, selected_year, selected_month,
+                            user_id, selected_year, selected_month,
+                            now, user_id, user_id, selected_year, selected_month,
+                        ))
+                    else:
+                        cur.execute("""
+                            INSERT INTO budgets (user_id, category_id, account_id, year, month, amount, created_at)
+                            SELECT
+                                %s,
+                                c.id,
+                                NULL,
+                                %s,
+                                %s,
+                                COALESCE((
+                                    SELECT b_prev.amount
+                                    FROM budgets b_prev
+                                    WHERE b_prev.user_id = %s
+                                      AND b_prev.category_id = c.id
+                                      AND (b_prev.year, b_prev.month) < (%s, %s)
+                                    ORDER BY b_prev.year DESC, b_prev.month DESC
+                                    LIMIT 1
+                                ), 0),
+                                %s
+                            FROM categories c
+                            WHERE c.user_id = %s
+                              AND c.type = 'expense'
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM budgets b
+                                  WHERE b.user_id = %s
+                                    AND b.category_id = c.id
+                                    AND b.year = %s
+                                    AND b.month = %s
+                              )
+                        """, (
+                            user_id, selected_year, selected_month,
+                            user_id, selected_year, selected_month,
+                            now, user_id, user_id, selected_year, selected_month,
+                        ))
                     conn.commit()
 
-                cur.execute("""
+                cur.execute(f"""
                     SELECT COALESCE(SUM(amount), 0) AS total
                     FROM budgets
-                    WHERE user_id = %s AND year = %s AND month = %s
+                    WHERE user_id = %s AND year = %s AND month = %s {active_filter}
                 """, (user_id, selected_year, selected_month))
                 total_budgeted = float(cur.fetchone()['total'] or 0)
 
-                cur.execute("""
+                cur.execute(f"""
                     SELECT COALESCE(SUM(amount), 0) AS total
                     FROM budgets
-                    WHERE user_id = %s AND year = %s AND month = %s
+                    WHERE user_id = %s AND year = %s AND month = %s {active_filter}
                 """, (user_id, prev_year, prev_month))
                 prev_budgeted = float(cur.fetchone()['total'] or 0)
 
@@ -105,6 +153,7 @@ def budget_page():
                         c.id AS category_id,
                         c.name AS category_name,
                         {fixed_select}
+                        {active_select}
                         COALESCE(b.amount, 0) AS budgeted,
                         COALESCE((
                             SELECT SUM(t.amount)
@@ -146,10 +195,10 @@ def budget_page():
                 """, (user_id, now, user_id, user_id))
                 conn.commit()
 
-                cur.execute("""
+                cur.execute(f"""
                     SELECT COALESCE(SUM(amount), 0) AS total
                     FROM budgets
-                    WHERE user_id = %s
+                    WHERE user_id = %s {active_filter}
                 """, (user_id,))
                 total_budgeted = float(cur.fetchone()['total'] or 0)
                 prev_budgeted = total_budgeted
@@ -160,6 +209,7 @@ def budget_page():
                         c.id AS category_id,
                         c.name AS category_name,
                         {fixed_select}
+                        {active_select}
                         b.amount AS budgeted,
                         COALESCE((
                             SELECT SUM(t.amount)
@@ -201,14 +251,10 @@ def budget_page():
             """, (user_id, prev_year, prev_month))
             prev_spent = float(cur.fetchone()['total'] or 0)
 
-    remaining_budget = total_budgeted - total_spent
-    budget_used_percent = round((total_spent / total_budgeted) * 100) if total_budgeted > 0 else 0
-    budget_change_percent = _pct_change(total_budgeted, prev_budgeted)
-    spent_change_percent = _pct_change(total_spent, prev_spent)
-
     for item in category_budgets:
         item['budgeted'] = float(item['budgeted'] or 0)
         item['spent'] = float(item['spent'] or 0)
+        item['is_active'] = bool(item.get('is_active', True))
         item['remaining'] = item['budgeted'] - item['spent']
         item['used_percent'] = min(
             round((item['spent'] / item['budgeted']) * 100) if item['budgeted'] > 0 else 0,
@@ -217,6 +263,12 @@ def budget_page():
         if not has_is_fixed:
             lower = (item['category_name'] or '').lower()
             item['is_fixed'] = any(k in lower for k in FIXED_CATEGORY_KEYWORDS)
+
+    active_spent = sum(item['spent'] for item in category_budgets if item['is_active']) if category_budgets else total_spent
+    remaining_budget = total_budgeted - active_spent
+    budget_used_percent = min(round((active_spent / total_budgeted) * 100), 100) if total_budgeted > 0 else 0
+    budget_change_percent = _pct_change(total_budgeted, prev_budgeted)
+    spent_change_percent = _pct_change(total_spent, prev_spent)
 
     return render_template(
         'budget.html',
@@ -231,6 +283,7 @@ def budget_page():
         selected_month=selected_month,
         is_past_month=is_past_month,
         has_is_fixed=has_is_fixed,
+        has_is_active=has_is_active,
         current_page='budget',
     )
 
@@ -308,3 +361,44 @@ def toggle_fixed(category_id):
     if month:
         params['month'] = month
     return redirect(url_for('budget.budget_page', **params))
+
+
+@budget_bp.route('/toggle_active/<int:category_id>', methods=['POST'])
+def toggle_active(category_id):
+    if 'user_id' not in session:
+        return redirect(url_for('auth.login'))
+
+    user_id = session['user_id']
+    today = date.today()
+    try:
+        year = int(request.form.get('year') or today.year)
+        month = int(request.form.get('month') or today.month)
+    except (TypeError, ValueError):
+        year, month = today.year, today.month
+
+    if (year, month) < (today.year, today.month):
+        flash('Past month budgets are locked and cannot be edited.', 'error')
+        return redirect(url_for('budget.budget_page', year=year, month=month))
+
+    with db_connection() as conn:
+        with conn.cursor() as cur:
+            if _has_column(cur, 'budgets', 'is_active'):
+                if _has_column(cur, 'budgets', 'year') and _has_column(cur, 'budgets', 'month'):
+                    cur.execute("""
+                        UPDATE budgets
+                        SET is_active = NOT COALESCE(is_active, TRUE)
+                        WHERE user_id = %s
+                          AND category_id = %s
+                          AND year = %s
+                          AND month = %s
+                    """, (user_id, category_id, year, month))
+                else:
+                    cur.execute("""
+                        UPDATE budgets
+                        SET is_active = NOT COALESCE(is_active, TRUE)
+                        WHERE user_id = %s
+                          AND category_id = %s
+                    """, (user_id, category_id))
+                conn.commit()
+
+    return redirect(url_for('budget.budget_page', year=year, month=month))
