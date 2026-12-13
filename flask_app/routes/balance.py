@@ -78,8 +78,9 @@ def balance_page():
                 if (acc['type'] or '').lower() in types
             ]
         if cat_accounts:
-            assets.append({'category': cat, 'accounts': cat_accounts})
-            total_assets += sum(float(acc['amount'] or 0) for acc in cat_accounts)
+            cat_subtotal = sum(float(acc['amount'] or 0) for acc in cat_accounts)
+            assets.append({'category': cat, 'accounts': cat_accounts, 'subtotal': cat_subtotal})
+            total_assets += cat_subtotal
 
     for cat, types in LIABILITY_CATEGORIES.items():
         cat_accounts = [
@@ -88,8 +89,9 @@ def balance_page():
             if (acc['type'] or '').lower() in types
         ]
         if cat_accounts:
-            liabilities.append({'category': cat, 'accounts': cat_accounts})
-            total_liabilities += sum(float(acc['amount'] or 0) for acc in cat_accounts)
+            cat_subtotal = sum(float(acc['amount'] or 0) for acc in cat_accounts)
+            liabilities.append({'category': cat, 'accounts': cat_accounts, 'subtotal': cat_subtotal})
+            total_liabilities += cat_subtotal
 
     net_worth = total_assets + total_liabilities
 

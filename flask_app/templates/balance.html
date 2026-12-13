@@ -30,8 +30,9 @@
                             </thead>
                             <tbody>
                                 {% for cat in assets %}
-                                <tr class="hover:bg-dark-hover">
-                                    <td class="py-4 px-4 font-medium text-text-primary" colspan="2">{{ cat.category }}</td>
+                                <tr class="hover:bg-dark-hover border-t border-white/5">
+                                    <td class="py-4 px-4 font-medium text-text-primary">{{ cat.category }}</td>
+                                    <td class="py-4 px-4 text-right font-semibold text-white">RM {{ "{:,.2f}".format(cat.subtotal or 0) }}</td>
                                 </tr>
                                 {% for acc in cat.accounts %}
                                 <tr class="hover:bg-dark-hover">
@@ -68,8 +69,9 @@
                             </thead>
                             <tbody>
                                 {% for cat in liabilities %}
-                                <tr class="hover:bg-dark-hover">
-                                    <td class="py-4 px-4 font-medium text-text-primary" colspan="2">{{ cat.category }}</td>
+                                <tr class="hover:bg-dark-hover border-t border-white/5">
+                                    <td class="py-4 px-4 font-medium text-text-primary">{{ cat.category }}</td>
+                                    <td class="py-4 px-4 text-right font-semibold text-white">RM {{ "{:,.2f}".format(cat.subtotal or 0) }}</td>
                                 </tr>
                                 {% for acc in cat.accounts %}
                                 <tr class="hover:bg-dark-hover">
@@ -263,162 +265,62 @@
     </script>
 
 
-    <!-- Pie Chart Script -->
+    <!-- Breakdown Bar Charts Script -->
     <script>
         window.addEventListener('load', function () {
+            const assetSeries = {{ asset_pie_data|tojson }};
+            const liabilitySeries = {{ liability_pie_data|tojson }};
 
-            const assetSeries = [
-                {% for item in asset_pie_data %}
-                { name: "{{ item.name }}", value: {{ item.value }} }{% if not loop.last %},{% endif %}
-                {% endfor %}
-            ];
-
-            const liabilitySeries = [
-                {% for item in liability_pie_data %}
-                { name: "{{ item.name }}", value: {{ item.value }} }{% if not loop.last %},{% endif %}
-                {% endfor %}
-            ];
-
-            // Asset colors (cold: blue, purple, green, cyan)
-            const assetColors = [
-                ['#3B82F6', '#1E3A8A'],  // Blue
-                ['#2563EB', '#1E40AF'],  // Darker Blue
-                ['#8B5CF6', '#5B21B6'],  // Purple
-                ['#A78BFA', '#6D28D9'],  // Light Purple
-                ['#10B981', '#065F46'],  // Green
-                ['#22C55E', '#15803D'],  // Darker Green
-                ['#06B6D4', '#0E7490'],  // Cyan
-                ['#0891B2', '#055E75'],  // Darker Cyan
-            ];
-
-            // Liability colors (warm: red, yellow, orange, brown)
-            const liabilityColors = [
-                ['#EF4444', '#B91C1C'],  // Red
-                ['#DC2626', '#991B1B'],  // Dark Red
-                ['#F97316', '#C2410C'],  // Orange
-                ['#EA580C', '#7C2D12'],  // Darker Orange
-                ['#FBBF24', '#B45309'],  // Yellow
-                ['#F59E0B', '#78350F'],  // Dark Yellow/Orange
-                ['#D97706', '#78350F'],  // Brown
-                ['#92400E', '#451A03'],  // Dark Brown
-            ];
-
-
-            const basePieStyle = {
-                radius: ['50%', '80%'],
-                avoidLabelOverlap: false,
-                label: { show: false },
-                labelLine: { show: false },
-                emphasis: {
-                    scale: true,
-                    scaleSize: 6,
-                    label: {
-                        show: true,
-                        fontSize: 18,
-                        fontWeight: '600',
-                        color: '#E5E7EB'
-                    }
-                },
-                itemStyle: {
-                    borderRadius: 0,                 // sharp edges
-                    borderWidth: 3,                  // slightly thicker border for spacing
-                    borderColor: 'rgba(0,0,0,0.2)', // dark semi-transparent gap between slices
-                    shadowBlur: 16,
-                    shadowColor: 'rgba(0,0,0,0.45)'
-                },
-                minAngle: 5  // ensures small slices are visible and separated
+            const axisStyle = {
+                axisLine: { lineStyle: { color: 'rgba(241,245,249,0.12)' } },
+                axisLabel: { color: '#94A3B8', fontSize: 11 },
+                splitLine: { lineStyle: { color: 'rgba(241,245,249,0.06)' } }
             };
 
-            // Asset Pie
-            const assetChart = echarts.init(document.getElementById('assetChart'));
-            assetChart.setOption({
-                backgroundColor: 'transparent',
-                tooltip: {
-                    trigger: 'item',
-                    formatter: '{b}<br/>${c} ({d}%)'
-                },
-                legend: {
-                    orient: 'vertical',
-                    left: 12,
-                    top: 'center',
-                    itemGap: 14,
-                    textStyle: {
-                        color: '#94A3B8',
-                        fontSize: 13
-                    }
-                },
-                series: [{
-                    name: 'Assets',
-                    type: 'pie',
-                    ...basePieStyle,
-                    center: ['60%', '50%'],
-                    data: assetSeries.map((item, index) => {
-                        const colors = assetColors[index % assetColors.length];
-                        return {
-                            ...item,
-                            itemStyle: {
-                                color: {
-                                    type: 'linear',
-                                    x: 0,
-                                    y: 0,
-                                    x2: 1,
-                                    y2: 1,
-                                    colorStops: [
-                                        { offset: 0, color: colors[0] },
-                                        { offset: 1, color: colors[1] }
-                                    ]
-                                }
-                            }
-                        };
-                    })
-                }]
-            });
+            function renderBreakdownBar(elId, seriesData, barColor, emptyText) {
+                const sorted = [...seriesData].sort((a, b) => a.value - b.value);
+                MetronixCharts.init(elId, {
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        formatter: function (params) {
+                            const p = params[0];
+                            if (!p) return '';
+                            return p.name + ': RM ' + Number(p.value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        }
+                    },
+                    grid: { left: 140, right: 24, top: 15, bottom: 30 },
+                    xAxis: {
+                        type: 'value',
+                        ...axisStyle,
+                        axisLabel: {
+                            color: '#94A3B8',
+                            fontSize: 11,
+                            formatter: function (v) { return 'RM ' + Math.round(v).toLocaleString('en-US'); }
+                        }
+                    },
+                    yAxis: {
+                        type: 'category',
+                        data: sorted.map(d => d.name),
+                        ...axisStyle
+                    },
+                    graphic: sorted.length ? [] : [{
+                        type: 'text',
+                        left: 'center',
+                        top: 'middle',
+                        style: { text: emptyText, fill: '#94A3B8', fontSize: 13 }
+                    }],
+                    series: [{
+                        type: 'bar',
+                        barMaxWidth: 24,
+                        data: sorted.map(d => d.value),
+                        itemStyle: { color: barColor, borderRadius: [0, 6, 6, 0] }
+                    }]
+                });
+            }
 
-            // Liability Pie
-            const liabilityChart = echarts.init(document.getElementById('liabilityChart'));
-            liabilityChart.setOption({
-                backgroundColor: 'transparent',
-                tooltip: {
-                    trigger: 'item',
-                    formatter: '{b}<br/>${c} ({d}%)'
-                },
-                legend: {
-                    orient: 'vertical',
-                    left: 12,
-                    top: 'center',
-                    itemGap: 14,
-                    textStyle: {
-                        color: '#94A3B8',
-                        fontSize: 13
-                    }
-                },
-                series: [{
-                    name: 'Liabilities',
-                    type: 'pie',
-                    ...basePieStyle,
-                    center: ['60%', '50%'],
-                    data: liabilitySeries.map((item, index) => {
-                        const colors = liabilityColors[index % liabilityColors.length];
-                        return {
-                            ...item,
-                            itemStyle: {
-                                color: {
-                                    type: 'linear',
-                                    x: 0,
-                                    y: 0,
-                                    x2: 1,
-                                    y2: 1,
-                                    colorStops: [
-                                        { offset: 0, color: colors[0] },
-                                        { offset: 1, color: colors[1] }
-                                    ]
-                                }
-                            }
-                        };
-                    })
-                }]
-            });
-
+            renderBreakdownBar('assetChart', assetSeries, '#00C896', 'No assets recorded');
+            renderBreakdownBar('liabilityChart', liabilitySeries, '#FF5757', 'No liabilities recorded');
         });
     </script>
 {% endblock %}
