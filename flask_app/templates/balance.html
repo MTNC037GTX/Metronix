@@ -19,18 +19,18 @@
             <!-- Tables: Assets & Liabilities -->
             <div class="flex gap-6 mb-6">
                 <!-- Assets Table -->
-                <div class="bg-dark-secondary rounded-xl w-full max-w-[50%] flex flex-col justify-between pr-6 border-r border-white/15">
+                <div class="bg-dark-secondary rounded-xl w-full max-w-[50%] flex flex-col justify-between">
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[300px]">
                             <thead>
-                                <tr class="border-b border-white/15">
+                                <tr class="border-b" style="border-color: #292735;">
                                     <th class="text-left py-4 px-4 font-bold text-green-500 text-xl">Assets</th>
                                     <th class="text-right py-4 px-4 font-semibold text-xl">Amount</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for cat in assets %}
-                                <tr class="hover:bg-dark-hover border-t border-white/15">
+                                <tr class="hover:bg-dark-hover {% if not loop.first %}border-t border-white/15{% endif %}">
                                     <td class="py-4 px-4 font-medium text-text-primary">{{ cat.category }}</td>
                                     <td class="py-4 px-4 text-right font-semibold text-white">RM {{ "{:,.2f}".format(cat.subtotal or 0) }}</td>
                                 </tr>
@@ -46,7 +46,7 @@
                     </div>
                     <!-- Total Assets at bottom -->
                     <div class="mt-2">
-                        <table class="w-full border-t border-white/20 font-bold">
+                        <table class="w-full border-t font-bold" style="border-color: #292735;">
                             <tbody>
                                 <tr>
                                     <td class="py-4 px-4 text-xl font-bold">Total Assets</td>
@@ -62,14 +62,14 @@
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[300px]">
                             <thead>
-                                <tr class="border-b border-white/15">
+                                <tr class="border-b" style="border-color: #292735;">
                                     <th class="text-left py-4 px-4 font-semibold text-red-500 text-xl">Liabilities</th>
                                     <th class="text-right py-4 px-4 font-semibold text-xl">Amount</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for cat in liabilities %}
-                                <tr class="hover:bg-dark-hover border-t border-white/15">
+                                <tr class="hover:bg-dark-hover {% if not loop.first %}border-t border-white/15{% endif %}">
                                     <td class="py-4 px-4 font-medium text-text-primary">{{ cat.category }}</td>
                                     <td class="py-4 px-4 text-right font-semibold text-white">RM {{ "{:,.2f}".format(cat.subtotal or 0) }}</td>
                                 </tr>
@@ -85,7 +85,7 @@
                     </div>
                     <!-- Total Liabilities at bottom -->
                     <div class="mt-2">
-                        <table class="w-full border-t border-white/20 font-bold">
+                        <table class="w-full border-t font-bold" style="border-color: #292735;">
                             <tbody>
                                 <tr>
                                     <td class="py-4 px-4 text-xl font-bold">Total Liabilities</td>
@@ -98,7 +98,7 @@
             </div>
 
             <!-- Net Worth -->
-            <div class="border-t border-white/20 p-4 text-right font-bold" style="font-size: 26px;">
+            <div class="border-t p-4 text-right font-bold" style="border-color: #292735; font-size: 26px;">
                 Net Worth:
                 <span class="{% if net_worth >= 0 %}text-green-500{% else %}text-red-500{% endif %}">
                     RM {{ "{:,.2f}".format(net_worth) }}
