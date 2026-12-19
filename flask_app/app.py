@@ -87,8 +87,10 @@ def create_app(start_scheduler=None):
 
     @app.route('/assets/<path:filename>')
     def spa_assets(filename):
-        assets_dir = os.path.abspath(os.path.join(app.root_path, '..', 'public', 'assets'))
-        return send_from_directory(assets_dir, filename)
+        assets_dir = os.path.join(app.root_path, 'spa_assets')
+        resp = send_from_directory(assets_dir, filename, max_age=31536000)
+        resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return resp
 
     @app.route('/')
     def home():
