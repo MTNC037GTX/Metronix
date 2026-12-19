@@ -563,6 +563,45 @@ class MetronixTests(unittest.TestCase):
         w_c = resolve_time_window(MultiDict({'period': 'custom', 'start_date': '2026-05-01', 'end_date': '2026-05-20'}), today)
         self.assertEqual((w_c['start'], w_c['end']), (date(2026, 5, 1), date(2026, 5, 20)))
 
+    def test_analytics_excludes_inactive_budgets_from_section5(self):
+        self._login_session(user_id=1)
+        cur = FakeCursor(
+            fetchone_results=[
+                None,  # _has_is_fixed_column
+                {'income': 0, 'expense': 0},  # prev period totals
+            ],
+            fetchall_results=[
+                [{'year': 2026}],  # years
+                [{'column_name': 'year'}, {'column_name': 'month'}, {'column_name': 'is_active'}],  # budget_cols
+                [
+                    {'date': date(2026, 12, 5), 'amount': 40, 'type': 'expense', 'category_name': 'Food', 'is_fixed': None, 'category_id': 1},
+                    {'date': date(2026, 12, 6), 'amount': 90, 'type': 'expense', 'category_name': 'Travel', 'is_fixed': None, 'category_id': 2},
+                ],  # txns
+                [
+                    {'y': 2026, 'm': 12, 'category_id': 1, 'category_name': 'Food', 'spent': 40},
+                    {'y': 2026, 'm': 12, 'category_id': 2, 'category_name': 'Travel', 'spent': 90},
+                ],  # hm_rows
+                [
+                    {'category_id': 1, 'category_name': 'Food', 'budget': 100, 'budget_active': True},
+                    {'category_id': 2, 'category_name': 'Travel', 'budget': 0, 'budget_active': False},
+                ],  # budgets
+                [],  # accounts
+                [],  # snapshots
+                [],  # raw_goals
+            ],
+        )
+        patcher, _ = _patch_db('routes.analytics.db_connection', cur)
+        with patcher, patch('routes.analytics.get_unlinked_investment_total', return_value=0.0):
+            resp = self.client.get('/api/v1/view/analytics?period=year&year=2026')
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.get_json()
+        self.assertEqual([r['name'] for r in payload['budget_heatmap']], ['Food'])
+        by_name = {c['name']: c for c in payload['category_analytics']}
+        self.assertTrue(by_name['Food']['budget_active'])
+        self.assertFalse(by_name['Travel']['budget_active'])
+        self.assertEqual(payload['total_period_budget'], 1200.0)
+        self.assertEqual(payload['total_budgeted_actual'], 40.0)
+
     # --- Report PDF & Export ---
     def test_report_data_pdf_builds_valid_pdf_bytes(self):
         pdf = build_data_pdf({

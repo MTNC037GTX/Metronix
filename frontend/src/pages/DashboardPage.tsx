@@ -200,6 +200,22 @@ export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
               sub: totalBudget > 0 ? `of ${formatRM(totalBudget)}` : 'No active budget',
               danger: isOverBudget,
             }}
+            belowChart={
+              totalBudget > 0 ? (
+                <div className="flex flex-col items-center gap-0.5 text-center">
+                  <span className="text-xs text-[#9CA3AF]">
+                    {isOverBudget ? 'Over budget / Total budgeted' : 'Leftover / Total budgeted'}
+                  </span>
+                  <div className="text-sm mx-mono">
+                    <span className={cn('font-semibold', isOverBudget ? 'text-[#F43F5E]' : 'text-[#10B981]')}>
+                      {formatRM(budgetLeft)}
+                    </span>
+                    <span className="text-[#9CA3AF] mx-1.5">/</span>
+                    <span className="text-[#F4F4F8] font-medium">{formatRM(totalBudget)}</span>
+                  </div>
+                </div>
+              ) : null
+            }
             emptyText="No active monthly budgets configured"
           />
 

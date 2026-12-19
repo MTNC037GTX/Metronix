@@ -5,10 +5,9 @@ import { OdometerStats } from '@/components/motion/OdometerStats';
 import { SkeletonCard } from '@/components/motion/SkeletonCard';
 import { FlyingSortList } from '@/components/motion/FlyingSortList';
 import { ResplittingDonut } from '@/components/charts/ResplittingDonut';
-import { LineChart9 } from '@/components/charts/LineChart9';
 import { ConfirmModal, Modal } from '@/components/ui/Modal';
 import { fetchView, postFlaskForm, type FlashMsg } from '@/lib/api';
-import { cn, formatRM } from '@/lib/utils';
+import { cn, formatRM, formatRMCompact } from '@/lib/utils';
 
 interface InvestmentsPageProps {
   onFlashes: (flashes?: FlashMsg[]) => void;
@@ -20,6 +19,7 @@ export function InvestmentsPage({ onFlashes }: InvestmentsPageProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
+  const [hoveredHoldingIdx, setHoveredHoldingIdx] = useState<number | null>(null);
   const [form, setForm] = useState({
     name: '',
     investment_type: 'stock',
@@ -139,27 +139,107 @@ export function InvestmentsPage({ onFlashes }: InvestmentsPageProps) {
           emptyText="Add open holdings to view allocation"
         />
 
-        <div className="lg:col-span-2">
-          <LineChart9
-            title="Portfolio holdings valuation vs cost basis"
-            subtitle="Hover across holdings to compare current value against cost basis"
-            labels={openHoldings.length ? openHoldings.map((h: any) => h.name) : ['No holdings']}
-            series={[
-              {
-                key: 'val',
-                label: 'Current Value',
-                color: '#00D2FF',
-                values: openHoldings.length ? openHoldings.map((h: any) => Number(h.current_value || 0)) : [0],
-              },
-              {
-                key: 'cost',
-                label: 'Cost Basis',
-                color: '#A855F7',
-                dashed: true,
-                values: openHoldings.length ? openHoldings.map((h: any) => Number(h.cost_basis || 0)) : [0],
-              },
-            ]}
-          />
+        <div className="lg:col-span-2 mx-card mx-bento-card p-5 flex flex-col gap-4">
+          {(() => {
+            const hovered = hoveredHoldingIdx !== null ? openHoldings[hoveredHoldingIdx] : null;
+            const maxVal = Math.max(
+              ...openHoldings.flatMap((h: any) => [Number(h.current_value || 0), Number(h.cost_basis || 0)]),
+              1
+            );
+            return (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-[18px] font-medium text-[#F4F4F8]">Portfolio holdings valuation vs cost basis</h3>
+                    <p className="text-xs text-[#9CA3AF] mt-0.5 mx-mono">
+                      {hovered
+                        ? `${hovered.name} · Value ${formatRM(hovered.current_value)} vs Cost ${formatRM(hovered.cost_basis)} (${formatRM(hovered.gain_loss, true)})`
+                        : 'Hover any holding to compare current value against cost basis'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-[#9CA3AF]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#00D2FF]" /> Current Value
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#A855F7]" /> Cost Basis
+                    </span>
+                  </div>
+                </div>
+
+                {openHoldings.length === 0 ? (
+                  <div className="h-[240px] flex items-center justify-center text-sm text-[#9CA3AF]">
+                    Add open holdings to compare valuation vs cost basis
+                  </div>
+                ) : (
+                  <div
+                    className="relative h-[240px] pt-3 pr-14"
+                    onPointerLeave={() => setHoveredHoldingIdx(null)}
+                  >
+                    {[0, 50, 100].map((pct) => (
+                      <div
+                        key={pct}
+                        className="absolute left-0 right-0 border-t border-dashed border-[#23263A]/80 pointer-events-none"
+                        style={{ bottom: `calc(28px + ${pct}% * 0.84)` }}
+                      >
+                        <span className="absolute right-0 -top-2.5 text-[12px] text-[#9CA3AF] mx-mono">
+                          {formatRMCompact((maxVal * pct) / 100)}
+                        </span>
+                      </div>
+                    ))}
+
+                    <div className="absolute inset-0 right-14 flex items-end gap-3 pb-[28px]">
+                      {openHoldings.map((h: any, i: number) => {
+                        const val = Math.max(0, Number(h.current_value || 0));
+                        const cost = Math.max(0, Number(h.cost_basis || 0));
+                        const valPct = Math.max(val > 0 ? 2 : 0, (val / maxVal) * 84);
+                        const costPct = Math.max(cost > 0 ? 2 : 0, (cost / maxVal) * 84);
+                        const isHovered = hoveredHoldingIdx === i;
+                        return (
+                          <div
+                            key={h.id ?? `${h.name}-${i}`}
+                            onPointerEnter={() => setHoveredHoldingIdx(i)}
+                            className={cn(
+                              'relative flex-1 min-w-0 h-full flex items-end justify-center gap-1.5 transition-opacity motion-reduce:transition-none',
+                              hoveredHoldingIdx !== null && !isHovered && 'opacity-45'
+                            )}
+                            aria-label={`${h.name}: Value ${formatRM(val)}, Cost ${formatRM(cost)}`}
+                          >
+                            <span
+                              className="w-full max-w-[24px] rounded-t-md transition-[height] duration-500 motion-reduce:transition-none"
+                              style={{
+                                height: `${valPct}%`,
+                                background: isHovered
+                                  ? '#00D2FF'
+                                  : 'linear-gradient(in oklch 180deg, #00D2FF, #0284C7)',
+                              }}
+                              title={`Current Value: ${formatRM(val)}`}
+                            />
+                            <span
+                              className="w-full max-w-[24px] rounded-t-md bg-[#A855F7]/80 transition-[height] duration-500 motion-reduce:transition-none"
+                              style={{
+                                height: `${costPct}%`,
+                                backgroundColor: isHovered ? '#A855F7' : undefined,
+                              }}
+                              title={`Cost Basis: ${formatRM(cost)}`}
+                            />
+                            <span
+                              className={cn(
+                                'absolute -bottom-6 text-[11px] truncate max-w-full mx-mono transition-colors',
+                                isHovered ? 'text-[#F4F4F8] font-medium' : 'text-[#9CA3AF]'
+                              )}
+                            >
+                              {h.name}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 

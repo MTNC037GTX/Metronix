@@ -12,6 +12,7 @@ interface ResplittingDonutProps {
   subtitle?: string;
   data: DonutSlice[];
   centerOverride?: { label: string; value: string; sub?: string; danger?: boolean };
+  belowChart?: React.ReactNode;
   emptyText?: string;
   className?: string;
 }
@@ -28,6 +29,7 @@ export function ResplittingDonut({
   subtitle,
   data,
   centerOverride,
+  belowChart,
   emptyText = 'No breakdown data',
   className,
 }: ResplittingDonutProps) {
@@ -158,6 +160,8 @@ export function ResplittingDonut({
               )}
             </div>
           </div>
+
+          {belowChart}
 
           <div className="grid grid-cols-2 gap-1.5 max-h-[156px] overflow-y-auto pr-0.5">
             {colored.map((item) => {

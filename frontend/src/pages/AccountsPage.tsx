@@ -145,7 +145,9 @@ export function AccountsPage({ onNavigate, onFlashes }: AccountsPageProps) {
       const idx = TYPE_ORDER.findIndex((t) => t.toLowerCase() === (label || '').toLowerCase());
       return idx === -1 ? TYPE_ORDER.length : idx;
     };
-    return [...groups].sort((a, b) => orderIdx(a.type) - orderIdx(b.type));
+    return [...groups]
+      .filter((g) => Array.isArray(g.accounts) && g.accounts.length > 0)
+      .sort((a, b) => orderIdx(a.type) - orderIdx(b.type));
   }, [data]);
 
   if (loading && !data) {
@@ -272,6 +274,12 @@ export function AccountsPage({ onNavigate, onFlashes }: AccountsPageProps) {
           </section>
         );
       })}
+
+      {orderedGroups.length === 0 && (
+        <div className="mx-card p-8 text-center text-sm text-[#9CA3AF]">
+          No accounts yet. Click Add account to get started.
+        </div>
+      )}
 
       {/* Account Detail Modal */}
       <Modal

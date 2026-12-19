@@ -402,13 +402,13 @@ export function AnalyticsPage({ onFlashes }: AnalyticsPageProps) {
             </div>
             <div className="space-y-3.5 max-h-[340px] overflow-y-auto pr-1">
               {(() => {
-                const cats = data.category_analytics || [];
+                const cats = (data.category_analytics || []).filter((c: any) => c.budget_active !== false);
                 const maxVal = Math.max(
                   ...cats.flatMap((c: any) => [Number(c.budget || 0), Number(c.actual || 0)]),
                   1
                 );
                 if (cats.length === 0) {
-                  return <p className="text-sm text-[#9CA3AF]">No budget data for this period.</p>;
+                  return <p className="text-sm text-[#9CA3AF]">No active budgets for this period.</p>;
                 }
                 return cats.map((c: any) => {
                   const bVal = Number(c.budget || 0);

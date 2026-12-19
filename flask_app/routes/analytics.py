@@ -167,6 +167,15 @@ def analytics_page():
             has_is_fixed = _has_is_fixed_column(cur)
             fixed_col = "COALESCE(c.is_fixed, FALSE) AS is_fixed" if has_is_fixed else "NULL AS is_fixed"
 
+            cur.execute("""
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'budgets'
+            """)
+            budget_cols = {r['column_name'] for r in cur.fetchall()}
+            has_b_period = 'year' in budget_cols and 'month' in budget_cols
+            has_b_active = 'is_active' in budget_cols
+
             # Current period transactions
             cur.execute(f"""
                 SELECT
@@ -214,15 +223,49 @@ def analytics_page():
             """, (user_id, hm_start, hm_end))
             hm_rows = cur.fetchall()
 
-            # Monthly budgets per category
-            cur.execute("""
-                SELECT c.id AS category_id, c.name AS category_name, COALESCE(SUM(b.amount), 0) AS budget
-                FROM categories c
-                LEFT JOIN budgets b ON b.category_id = c.id AND b.user_id = %s
-                WHERE c.user_id = %s AND c.type = 'expense'
-                GROUP BY c.id, c.name
-                ORDER BY c.name
-            """, (user_id, user_id))
+            # Monthly budgets per category (latest period row when year/month exist)
+            if has_b_period:
+                active_col = "COALESCE(is_active, TRUE) AS is_active" if has_b_active else "TRUE AS is_active"
+                active_expr = (
+                    "CASE WHEN b.id IS NULL THEN FALSE ELSE b.is_active END AS budget_active"
+                    if has_b_active
+                    else "TRUE AS budget_active"
+                )
+                cur.execute(f"""
+                    SELECT
+                        c.id AS category_id,
+                        c.name AS category_name,
+                        COALESCE(b.amount, 0) AS budget,
+                        {active_expr}
+                    FROM categories c
+                    LEFT JOIN (
+                        SELECT DISTINCT ON (category_id)
+                            id, category_id, amount, {active_col}
+                        FROM budgets
+                        WHERE user_id = %s
+                        ORDER BY category_id, year DESC, month DESC
+                    ) b ON b.category_id = c.id
+                    WHERE c.user_id = %s AND c.type = 'expense'
+                    ORDER BY c.name
+                """, (user_id, user_id))
+            else:
+                active_expr = (
+                    "CASE WHEN COUNT(b.id) = 0 THEN FALSE ELSE BOOL_OR(COALESCE(b.is_active, TRUE)) END AS budget_active"
+                    if has_b_active
+                    else "TRUE AS budget_active"
+                )
+                cur.execute(f"""
+                    SELECT
+                        c.id AS category_id,
+                        c.name AS category_name,
+                        COALESCE(SUM(b.amount), 0) AS budget,
+                        {active_expr}
+                    FROM categories c
+                    LEFT JOIN budgets b ON b.category_id = c.id AND b.user_id = %s
+                    WHERE c.user_id = %s AND c.type = 'expense'
+                    GROUP BY c.id, c.name
+                    ORDER BY c.name
+                """, (user_id, user_id))
             budgets = cur.fetchall()
 
             # Accounts (active only, matching Balance Sheet & Dashboard)
@@ -375,11 +418,10 @@ def analytics_page():
 
     for b in budgets:
         cat_name = b['category_name']
-        monthly_budget = float(b['budget'] or 0)
+        budget_active = bool(b.get('budget_active', True))
+        monthly_budget = float(b['budget'] or 0) if budget_active else 0.0
         period_budget = monthly_budget * num_months
         actual = round(expense_by_cat.get(cat_name, 0.0), 2)
-        total_period_budget += period_budget
-        total_budgeted_actual += actual
 
         util_pct = round((actual / period_budget) * 100, 1) if period_budget > 0 else 0.0
         series = [round(cat_monthly[cat_name][k], 2) for k in m_keys]
@@ -391,11 +433,18 @@ def analytics_page():
             'actual': actual,
             'budget': round(period_budget, 2),
             'monthly_budget': round(monthly_budget, 2),
+            'budget_active': budget_active,
             'utilization': util_pct,
             'color_band': color_band,
             'slope': slope,
             'series': series,
         })
+
+        if not budget_active:
+            continue
+
+        total_period_budget += period_budget
+        total_budgeted_actual += actual
 
         # Heatmap cells + 3 consecutive overspend months check
         cells = []
