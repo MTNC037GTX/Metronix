@@ -62,12 +62,13 @@ export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
     secondary: Number(row.expense || 0),
   }));
 
-  const budgetDonutSlices = (data.budget_categories || [])
-    .filter((c: any) => Number(c.budget) > 0 || Number(c.spent) > 0)
-    .map((c: any) => ({
-      name: c.name,
-      value: Math.max(Number(c.spent || 0), 0.01),
-    }));
+  const activeBudgetRows = (data.budget_categories || []).filter(
+    (c: any) => Number(c.budget) > 0 || Number(c.spent) > 0
+  );
+  const budgetDonutSlices = activeBudgetRows.map((c: any) => ({
+    name: c.name,
+    value: Math.max(Number(c.spent || 0), 0.01),
+  }));
 
   const netSeries = (data.income_expense || []).map((r: any) => Number(r.income || 0) - Number(r.expense || 0));
   const incomeSeries = (data.income_expense || []).map((r: any) => Number(r.income || 0));
@@ -201,18 +202,28 @@ export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
               danger: isOverBudget,
             }}
             belowChart={
-              totalBudget > 0 ? (
-                <div className="flex flex-col items-center gap-0.5 text-center">
-                  <span className="text-xs text-[#9CA3AF]">
-                    {isOverBudget ? 'Over budget / Total budgeted' : 'Leftover / Total budgeted'}
-                  </span>
-                  <div className="text-sm mx-mono">
-                    <span className={cn('font-semibold', isOverBudget ? 'text-[#F43F5E]' : 'text-[#10B981]')}>
-                      {formatRM(budgetLeft)}
-                    </span>
-                    <span className="text-[#9CA3AF] mx-1.5">/</span>
-                    <span className="text-[#F4F4F8] font-medium">{formatRM(totalBudget)}</span>
-                  </div>
+              activeBudgetRows.length > 0 ? (
+                <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-0.5">
+                  {activeBudgetRows.map((c: any) => {
+                    const catBudget = Number(c.budget || 0);
+                    const catLeft = catBudget - Number(c.spent || 0);
+                    const catOver = catLeft < 0;
+                    return (
+                      <div
+                        key={c.name}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[#141625]/70 px-3 py-1.5 text-xs"
+                      >
+                        <span className="text-[#F4F4F8] font-medium truncate">{c.name}</span>
+                        <span className="mx-mono shrink-0">
+                          <span className={cn('font-semibold', catOver ? 'text-[#F43F5E]' : 'text-[#10B981]')}>
+                            {formatRM(catLeft)}
+                          </span>
+                          <span className="text-[#9CA3AF] mx-1">/</span>
+                          <span className="text-[#F4F4F8]">{formatRM(catBudget)}</span>
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null
             }
