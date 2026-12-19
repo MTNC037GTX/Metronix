@@ -11,6 +11,11 @@ import { fetchView, type FlashMsg } from '@/lib/api';
 import { cn, formatRM } from '@/lib/utils';
 import type { PageId } from '@/components/layout/AppShell';
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 interface DashboardPageProps {
   onNavigate: (page: PageId) => void;
   onFlashes: (flashes?: FlashMsg[]) => void;
@@ -18,13 +23,14 @@ interface DashboardPageProps {
 
 export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
   const [year, setYear] = useState<number>(new Date().getFullYear());
+  const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetchView('dashboard', { year })
+    fetchView('dashboard', { year, month })
       .then((res) => {
         if (!active) return;
         setData(res);
@@ -35,7 +41,7 @@ export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
     return () => {
       active = false;
     };
-  }, [year]);
+  }, [year, month]);
 
   if (loading && !data) {
     return (
@@ -83,6 +89,18 @@ export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
           <p className="text-sm text-[#9CA3AF] mt-0.5">Liquidity, monthly cashflow, budget countdown, and active goals</p>
         </div>
         <div className="flex items-center gap-3">
+          <select
+            aria-label="Filter month"
+            value={data.selected_month ?? month}
+            onChange={(e) => setMonth(Number(e.target.value))}
+            className="mx-input w-36"
+          >
+            {MONTHS.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Filter year"
             value={data.selected_year}
@@ -164,7 +182,7 @@ export function DashboardPage({ onNavigate, onFlashes }: DashboardPageProps) {
                   {
                     label: 'Monthly net flow',
                     value: formatRM(Number(data.income || 0) - Number(data.expense || 0), true),
-                    sublabel: `${year} selected`,
+                    sublabel: `${MONTHS[Number(data.selected_month ?? month) - 1]?.slice(0, 3) || ''} ${data.selected_year}`,
                     tone: Number(data.income || 0) >= Number(data.expense || 0) ? 'cyan' : 'negative',
                   },
                 ]}

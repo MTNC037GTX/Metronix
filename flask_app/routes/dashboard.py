@@ -21,8 +21,13 @@ def dashboard():
         return redirect(url_for('auth.login'))
 
     user_id = session['user_id']
-    selected_year = request.args.get('year', datetime.now().year, type=int)
-    last_month = date.today().replace(day=1) - timedelta(days=1)
+    today = date.today()
+    selected_year = request.args.get('year', today.year, type=int) or today.year
+    selected_month = request.args.get('month', today.month, type=int) or today.month
+    if not (1 <= selected_month <= 12):
+        selected_month = today.month
+    selected_month_start = date(selected_year, selected_month, 1)
+    last_month = selected_month_start - timedelta(days=1)
 
     with db_connection() as conn:
         with conn.cursor() as cur:
@@ -50,14 +55,14 @@ def dashboard():
                 monthly_data[m]['income'] = float(row['income'])
                 monthly_data[m]['expense'] = float(row['expense'])
 
-            # Current month income & expense
+            # Selected month income & expense
             cur.execute("""
                 SELECT
                     COALESCE(SUM(CASE WHEN type='income' THEN amount END), 0) AS income,
                     COALESCE(SUM(CASE WHEN type='expense' THEN amount END), 0) AS expense
                 FROM transactions
-                WHERE user_id=%s AND date_trunc('month', date)=date_trunc('month', CURRENT_DATE);
-            """, (user_id,))
+                WHERE user_id=%s AND date_trunc('month', date)=date_trunc('month', %s::date);
+            """, (user_id, selected_month_start))
             current_month_totals = cur.fetchone() or {'income': 0, 'expense': 0}
             income = float(current_month_totals['income'])
             expense = float(current_month_totals['expense'])
@@ -105,15 +110,16 @@ def dashboard():
             prev_row = cur.fetchone()
             prev_balance = float(prev_row['total_assets']) if prev_row else 0.0
 
-            # Recent transactions
+            # Recent transactions (for selected month)
             cur.execute("""
                 SELECT t.date, t.description, c.name AS category, t.amount, t.type
                 FROM transactions t
                 LEFT JOIN categories c ON t.category_id = c.id
                 WHERE t.user_id=%s
+                  AND date_trunc('month', t.date) = date_trunc('month', %s::date)
                 ORDER BY t.date DESC
                 LIMIT 5;
-            """, (user_id,))
+            """, (user_id, selected_month_start))
             transactions = [{
                 'date': r['date'].strftime('%Y-%m-%d'),
                 'description': r['description'],
@@ -135,9 +141,8 @@ def dashboard():
             b_where = ["b.user_id = %s"]
             b_params = [user_id]
             if has_b_period:
-                today_dt = datetime.now()
                 b_where.append("b.year = %s AND b.month = %s")
-                b_params.extend([today_dt.year, today_dt.month])
+                b_params.extend([selected_year, selected_month])
             if has_b_active:
                 b_where.append("COALESCE(b.is_active, TRUE) = TRUE")
             b_where_sql = " AND ".join(b_where)
@@ -154,11 +159,11 @@ def dashboard():
                    ON t.category_id=b.category_id
                    AND t.user_id=b.user_id
                    AND t.type='expense'
-                   AND date_trunc('month', t.date)=date_trunc('month', CURRENT_DATE)
+                   AND date_trunc('month', t.date)=date_trunc('month', %s::date)
                 WHERE {b_where_sql}
                 GROUP BY c.name, b.amount
                 ORDER BY c.name;
-            """, tuple(b_params))
+            """, (selected_month_start, *b_params))
             budget_categories = []
             for r in cur.fetchall():
                 budget = float(r['budget'])
@@ -228,6 +233,7 @@ def dashboard():
         'dashboard.html',
         years=years,
         selected_year=selected_year,
+        selected_month=selected_month,
         total_balance=total_balance,
         liquid_balance=liquid_balance,
         non_liquid_balance=non_liquid_balance,

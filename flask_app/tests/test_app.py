@@ -315,6 +315,39 @@ class MetronixTests(unittest.TestCase):
         self.assertIn(b'25%', resp.data)
         self.assertNotIn(b'Done Goal', resp.data)
 
+    def test_dashboard_respects_selected_month_filter(self):
+        self._login_session(user_id=1)
+        cur = FakeCursor(
+            fetchall_results=[
+                [{'year': 2026}],  # years
+                [],                # monthly income/expense
+                [],                # recent txns
+                [{'column_name': 'year'}, {'column_name': 'month'}, {'column_name': 'is_active'}],  # budget cols
+                [],                # budget categories
+                [],                # accounts for goals
+                [],                # goals
+            ],
+            fetchone_results=[
+                {'income': 900, 'expense': 300},  # selected month (Oct 2026)
+                {'income': 600, 'expense': 200},  # previous month (Sep 2026)
+                {'total_balance': 1000, 'liquid_balance': 1000, 'non_liquid_balance': 0},
+                {'total': 0},                     # get_unlinked_investment_total
+                {'total_assets': 800},            # prev snapshot
+                {'total_budget': 500},            # total budget
+            ],
+        )
+        patcher, _ = _patch_db('routes.dashboard.db_connection', cur)
+        with patcher:
+            resp = self.client.get('/api/v1/view/dashboard?year=2026&month=10')
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.get_json()
+        self.assertEqual(payload['selected_year'], 2026)
+        self.assertEqual(payload['selected_month'], 10)
+        self.assertEqual(cur.executed[2][1], (1, date(2026, 10, 1)))
+        self.assertEqual(cur.executed[3][1], (1, date(2026, 9, 30)))
+        self.assertEqual(cur.executed[9][1], (1, 2026, 10))
+        self.assertEqual(cur.executed[10][1], (date(2026, 10, 1), 1, 2026, 10))
+
     # --- Budget ---
     def test_budget_uses_transaction_date_and_computes_mom_spent(self):
         self._login_session(user_id=1)
