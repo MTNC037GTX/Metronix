@@ -1,0 +1,300 @@
+@import "tailwindcss";
+
+/* Exact +2px font scale across every Tailwind text-* utility */
+@theme {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.4rem;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.6rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.85rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2.1rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.4rem;
+  --text-4xl: 2.375rem;
+  --text-4xl--line-height: 2.75rem;
+}
+
+:root {
+  color-scheme: dark;
+  /* Surfaces (60%) */
+  --mx-bg: #05050A;
+  --mx-surface: #0B0C14;
+  --mx-elevated: #141625;
+  --mx-border: #3E4770;
+  --mx-input-border: #6472AA;
+
+  /* Typography (30%) */
+  --mx-text: #F4F4F8;
+  --mx-text-muted: #9CA3AF;
+
+  /* Brand & Gradients (10%) */
+  --mx-cyan: #00D2FF;
+  --mx-uv: #A855F7;
+  --mx-on-cyan: #07090F;
+  --mx-gradient-brand: linear-gradient(in oklch 135deg, #00D2FF, #A855F7);
+  --mx-glow-cyan: rgba(0, 210, 255, 0.34);
+  --mx-glow-uv: rgba(168, 85, 247, 0.34);
+
+  /* Financial Semantic Status */
+  --mx-positive: #10B981;
+  --mx-negative: #F43F5E;
+  --mx-warning: #F59E0B;
+
+  --mx-sidebar-w: 240px;
+  --mx-r-card: 16px;
+  --mx-r-ctrl: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--mx-bg);
+  color: var(--mx-text);
+  font-size: 16px;
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-ambient {
+  background-color: var(--mx-bg);
+  background-image:
+    radial-gradient(ellipse 55% 35% at 18% 0%, rgba(0, 210, 255, 0.08), transparent 65%),
+    radial-gradient(ellipse 45% 30% at 88% 2%, rgba(168, 85, 247, 0.09), transparent 65%);
+}
+
+/* Default width in @layer components so Tailwind w-24 / w-28 / w-36 / w-44 utilities still work */
+@layer components {
+  .mx-input {
+    width: 100%;
+  }
+}
+
+/* Unlayered input rules so padding, height, and borders ALWAYS apply across every input & select */
+.mx-input {
+  min-height: 48px;
+  padding: 12px 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  background-color: #111322;
+  border: 1.5px solid var(--mx-input-border);
+  color: var(--mx-text);
+  border-radius: 10px;
+  outline: none;
+}
+
+.mx-input.mx-input-icon-left {
+  padding-left: 48px;
+}
+
+.mx-input.mx-input-icon-right {
+  padding-right: 48px;
+}
+
+.mx-input:hover {
+  border-color: #8292CE;
+}
+
+.mx-input:focus {
+  border-color: var(--mx-cyan);
+  box-shadow: 0 0 0 2px rgba(0, 210, 255, 0.28);
+}
+
+/* Prevent Chrome/Edge saved-login autofill from hiding input background or border */
+.mx-input:-webkit-autofill,
+.mx-input:-webkit-autofill:hover,
+.mx-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--mx-text);
+  -webkit-box-shadow: 0 0 0 1000px #111322 inset, 0 0 0 2px rgba(0, 210, 255, 0.2);
+  border: 1.5px solid var(--mx-input-border);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.mx-btn-primary {
+  background: var(--mx-cyan);
+  color: var(--mx-on-cyan);
+  font-weight: 600;
+  border-radius: 10px;
+  transition: filter 0.12s ease, transform 0.1s ease;
+}
+.mx-btn-primary:hover {
+  filter: brightness(1.08);
+}
+.mx-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.mx-btn-brand {
+  background: var(--mx-gradient-brand);
+  color: var(--mx-on-cyan);
+  font-weight: 600;
+  border-radius: 10px;
+  transition: filter 0.12s ease, transform 0.1s ease;
+}
+.mx-btn-brand:hover {
+  filter: brightness(1.08);
+}
+
+.mx-btn-secondary {
+  background: var(--mx-elevated);
+  border: 1.5px solid var(--mx-border);
+  color: var(--mx-text);
+  font-weight: 500;
+  border-radius: 10px;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.mx-btn-secondary:hover {
+  border-color: rgba(0, 210, 255, 0.65);
+  background: #191c2e;
+}
+
+/* GPU-composited border spin (transform only — zero CPU background repaints) */
+@keyframes mx-border-gpu-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/*
+ * Standard UI cards (.mx-card):
+ * Mild static border (#3E4770) at rest; GPU-composited spinning Cyan -> Ultraviolet conic border on :hover.
+ */
+.mx-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 0;
+  background: var(--mx-border);
+  box-shadow: 0 10px 28px -16px rgba(0, 0, 0, 0.85);
+  --mb-x: -999px;
+  --mb-y: -999px;
+  --mb-near: 0;
+  transition: box-shadow 0.25s ease;
+}
+
+.mx-card:hover::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(160%, 1500px);
+  height: max(160%, 1500px);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 195deg,
+    var(--mx-cyan) 275deg,
+    var(--mx-uv) 332deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+  animation: mx-border-gpu-spin 2.5s linear infinite;
+}
+
+.mx-card:hover {
+  box-shadow:
+    0 16px 38px -12px rgba(0, 0, 0, 0.92),
+    0 0 28px -5px var(--mx-glow-cyan),
+    0 0 38px -8px var(--mx-glow-uv);
+}
+
+/* Opaque card interior (inset 2px) + subtle MagicBento inner cursor spotlight */
+.mx-card::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      280px circle at var(--mb-x) var(--mb-y),
+      rgba(0, 210, 255, calc(0.022 * var(--mb-near))),
+      transparent 65%
+    ),
+    var(--mx-surface);
+  opacity: 1;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mx-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Custom thin dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #363E62;
+  border-radius: 999px;
+}
+
+/* Source 03: Skeleton shimmer */
+@keyframes mx-shimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -30% 0; }
+}
+.mx-skeleton-bone {
+  border-radius: 8px;
+  background-color: #141625;
+  background-image: linear-gradient(100deg, transparent 30%, rgba(244, 244, 248, 0.07) 50%, transparent 70%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: mx-shimmer 1.25s ease-in-out infinite;
+}
+
+/* MagicBento click shockwave */
+@keyframes mx-bento-ripple {
+  from { transform: translate(-50%, -50%) scale(0); opacity: 0.35; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.mx-bento-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(0, 210, 255, 0.32), rgba(168, 85, 247, 0.12) 60%, transparent 72%);
+  animation: mx-bento-ripple 0.55s ease-out forwards;
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  .mx-skeleton-bone,
+  .mx-bento-ripple {
+    animation: none !important;
+  }
+  .mx-card:hover::before {
+    animation: none !important;
+    inset: 0;
+    left: 0;
+    top: 0;
+    width: auto;
+    height: auto;
+    transform: none;
+    background: linear-gradient(in oklch 135deg, var(--mx-cyan), var(--mx-uv) 65%, var(--mx-border));
+  }
+}

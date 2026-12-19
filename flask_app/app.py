@@ -1,5 +1,6 @@
 import os
-from flask import Flask, redirect, url_for, session, jsonify, request
+from datetime import timedelta
+from flask import Flask, redirect, render_template, send_from_directory, url_for, session, jsonify, request
 from flask_apscheduler import APScheduler
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -14,6 +15,7 @@ from routes.investment import investment_bp
 from routes.analytics import analytics_bp
 from routes.report import report_bp
 from routes.settings import settings_bp
+from routes.api import api_bp
 
 from jobs.monthly_snapshot_job import run_monthly_snapshot
 
@@ -24,13 +26,14 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
     SESSION_COOKIE_SECURE = os.environ.get('VERCEL') == '1' or os.environ.get('FLASK_ENV') == 'production'
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)
 
 
 scheduler = APScheduler()
 
 
 def create_app(start_scheduler=None):
-    app = Flask(__name__)
+    app = Flask(__name__, root_path=os.path.dirname(os.path.abspath(__file__)))
     app.config.from_object(Config)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
@@ -46,6 +49,7 @@ def create_app(start_scheduler=None):
     app.register_blueprint(analytics_bp)
     app.register_blueprint(report_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(api_bp)
 
     if start_scheduler is None:
         is_vercel = os.environ.get('VERCEL') == '1'
@@ -81,11 +85,19 @@ def create_app(start_scheduler=None):
         run_monthly_snapshot()
         return jsonify({'status': 'ok'}), 200
 
+    @app.route('/assets/<path:filename>')
+    def spa_assets(filename):
+        assets_dir = os.path.abspath(os.path.join(app.root_path, '..', 'public', 'assets'))
+        return send_from_directory(assets_dir, filename)
+
     @app.route('/')
     def home():
         if 'user_id' in session:
+            spa_path = os.path.join(app.root_path, app.template_folder or 'templates', 'spa.html')
+            if os.path.exists(spa_path):
+                return render_template('spa.html')
             return redirect(url_for('dashboard.dashboard'))
-        return redirect(url_for('auth.login'))
+        return redirect(url_for('auth.login', next='/'))
 
     return app
 

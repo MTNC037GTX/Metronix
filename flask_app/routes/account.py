@@ -167,6 +167,11 @@ def account_dashboard():
         and (acct['type'] or '').lower() in LIQUID_ASSETS
     ))
 
+    if prev_month_balance != 0:
+        percent_change = round(((total_active_balance - prev_month_balance) / abs(prev_month_balance)) * 100, 1)
+    else:
+        percent_change = 0.0
+
     accounts_this_month = sum(
         1 for acct in accounts
         if acct['created_at'].month == now.month
@@ -179,6 +184,7 @@ def account_dashboard():
         total_accounts=total_accounts,
         total_active_balance=total_active_balance,
         prev_month_balance=prev_month_balance,
+        percent_change=percent_change,
         accounts_this_month=accounts_this_month,
         current_page='account'
     )

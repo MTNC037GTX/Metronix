@@ -12,15 +12,23 @@ def _verify_password(stored_password, candidate):
     return hmac.compare_digest(stored_password, candidate), True
 
 
+def _safe_next_url(raw):
+    if raw and raw.startswith('/') and not raw.startswith('//'):
+        return raw
+    return None
+
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
+    next_url = _safe_next_url((request.args.get('next') or request.form.get('next') or '').strip())
+
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
         password = request.form.get('password', '').strip()
 
         if not email or not password:
             flash('Please enter both email and password', 'error')
-            return render_template('landing.html')
+            return render_template('landing.html', next_url=next_url)
 
         with db_connection() as conn:
             with conn.cursor() as cur:
@@ -38,14 +46,18 @@ def login():
                         conn.commit()
 
         if user and valid:
+            session.permanent = bool(request.form.get('remember'))
             session['user_id'] = user['id']
             session['user_email'] = user['email']
-            return redirect(url_for('dashboard.dashboard'))
+            return redirect(next_url or url_for('dashboard.dashboard'))
 
         flash('Invalid email or password. Please try again.', 'error')
-        return render_template('landing.html')
+        return render_template('landing.html', next_url=next_url)
 
-    return render_template('landing.html')
+    if 'user_id' in session and next_url:
+        return redirect(next_url)
+
+    return render_template('landing.html', next_url=next_url)
 
 
 @auth_bp.route('/logout')

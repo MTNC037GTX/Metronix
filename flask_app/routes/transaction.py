@@ -182,6 +182,7 @@ def add_transfer():
 
     user_id = session['user_id']
     date_val = request.form.get('date') or datetime.today().strftime('%Y-%m-%d')
+    description = (request.form.get('description') or '').strip() or 'Transfer'
     notes = request.form.get('notes') or ''
 
     try:
@@ -220,8 +221,8 @@ def add_transfer():
             cursor.execute("""
                 INSERT INTO transactions
                 (user_id, date, account_id, transfer_account_id, amount, type, description, notes, created_at, updated_at)
-                VALUES (%s, %s, %s, %s, %s, 'transfer', 'Transfer', %s, NOW(), NOW())
-            """, (user_id, date_val, from_account_id, to_account_id, amount, notes))
+                VALUES (%s, %s, %s, %s, %s, 'transfer', %s, %s, NOW(), NOW())
+            """, (user_id, date_val, from_account_id, to_account_id, amount, description, notes))
             conn.commit()
 
     return redirect(url_for('transaction.transaction_page'))

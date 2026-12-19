@@ -137,6 +137,50 @@ class MetronixTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b'Invalid email or password', resp.data)
 
+    def test_login_respects_safe_next_url(self):
+        pw_hash = generate_password_hash('secret123')
+        cur = FakeCursor(fetchone_results=[{'id': 1, 'email': 'a@b.com', 'password': pw_hash}])
+        patcher, _ = _patch_db('routes.auth.db_connection', cur)
+        with patcher:
+            resp = self.client.post('/login', data={'email': 'a@b.com', 'password': 'secret123', 'next': '/'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.headers['Location'], '/')
+
+        cur = FakeCursor(fetchone_results=[{'id': 1, 'email': 'a@b.com', 'password': pw_hash}])
+        patcher, _ = _patch_db('routes.auth.db_connection', cur)
+        with patcher:
+            resp = self.client.post('/login', data={'email': 'a@b.com', 'password': 'secret123', 'next': 'https://evil.com'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/dashboard', resp.headers['Location'])
+
+    def test_login_remember_me_sets_permanent_session(self):
+        pw_hash = generate_password_hash('secret123')
+        cur = FakeCursor(fetchone_results=[{'id': 1, 'email': 'a@b.com', 'password': pw_hash}])
+        patcher, _ = _patch_db('routes.auth.db_connection', cur)
+        with patcher:
+            resp = self.client.post('/login', data={'email': 'a@b.com', 'password': 'secret123', 'remember': 'on'})
+        self.assertEqual(resp.status_code, 302)
+        with self.client.session_transaction() as sess:
+            self.assertTrue(sess.permanent)
+
+    def test_add_transfer_persists_custom_description(self):
+        self._login_session()
+        cur = FakeCursor(rowcounts=[1, 1, 1])
+        patcher, conn = _patch_db('routes.transaction.db_connection', cur)
+        with patcher:
+            resp = self.client.post('/transaction/add_transfer', data={
+                'date': '2026-12-19',
+                'from_account_id': '1',
+                'to_account_id': '2',
+                'amount': '150',
+                'description': 'ATM Withdrawal',
+            })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(conn.committed, 1)
+        insert_sql, insert_params = cur.executed[-1]
+        self.assertIn('INSERT INTO transactions', insert_sql)
+        self.assertIn('ATM Withdrawal', insert_params)
+
     # --- Transactions ---
     def test_logged_out_transaction_posts_redirect_to_login(self):
         for path in ('/transaction/add', '/transaction/add_transfer', '/transaction/delete/1'):

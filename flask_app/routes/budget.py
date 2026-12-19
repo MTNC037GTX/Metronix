@@ -315,7 +315,9 @@ def edit_budget():
 
     with db_connection() as conn:
         with conn.cursor() as cur:
-            if _has_column(cur, 'budgets', 'year') and _has_column(cur, 'budgets', 'month'):
+            has_ym = _has_column(cur, 'budgets', 'year') and _has_column(cur, 'budgets', 'month')
+            has_active = _has_column(cur, 'budgets', 'is_active')
+            if has_ym:
                 cur.execute("""
                     UPDATE budgets
                     SET amount = %s
@@ -331,6 +333,28 @@ def edit_budget():
                     WHERE user_id = %s
                       AND category_id = %s
                 """, (amount, user_id, category_id))
+
+            if cur.rowcount == 0:
+                cur.execute(
+                    "SELECT 1 FROM categories WHERE id = %s AND user_id = %s AND type = 'expense'",
+                    (category_id, user_id),
+                )
+                if cur.fetchone():
+                    if has_ym and has_active:
+                        cur.execute("""
+                            INSERT INTO budgets (user_id, category_id, account_id, year, month, amount, is_active, created_at)
+                            VALUES (%s, %s, NULL, %s, %s, %s, TRUE, NOW())
+                        """, (user_id, category_id, year, month, amount))
+                    elif has_ym:
+                        cur.execute("""
+                            INSERT INTO budgets (user_id, category_id, account_id, year, month, amount, created_at)
+                            VALUES (%s, %s, NULL, %s, %s, %s, NOW())
+                        """, (user_id, category_id, year, month, amount))
+                    else:
+                        cur.execute("""
+                            INSERT INTO budgets (user_id, category_id, account_id, amount, created_at)
+                            VALUES (%s, %s, NULL, %s, NOW())
+                        """, (user_id, category_id, amount))
             conn.commit()
 
     return redirect(url_for('budget.budget_page', year=year, month=month))

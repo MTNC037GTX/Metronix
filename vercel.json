@@ -1,4 +1,11 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "functions": {
+    "app.py": {
+      "excludeFiles": "{frontend/**,node_modules/**,public/**,flask_app/tests/**,Coding*Templates/**,Database/**,Logo/**,scripts/**,*.png,*.webp,*.txt}"
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/monthly-snapshot",

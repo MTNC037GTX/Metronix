@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "build": "node scripts/build_frontend.mjs"
+  },
   "dependencies": {
     "@neon/config": "^1.14.20",
     "@neon/env": "^2.1.23"
